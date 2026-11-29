@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>DOS core test</title>
+<style>
+  body { margin: 0; background: #000; color: #0f0; font: 12px monospace; }
+  canvas { width: 640px; height: 480px; display: block; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="640" height="480"></canvas>
+<pre id="status">booting</pre>
+<!--
+  Query params: game (zip name in games/), build (single|threaded), cycles (dosbox_pure_cycles),
+  perf=detailed (dosbox_pure performance stats; logged when the core is built with -DDBP_LOG_NOTIFY)
+-->
+<script type="module">
+import { Nostalgist } from '/node_modules/nostalgist/dist/nostalgist.js';
+
+const params = new URLSearchParams(location.search);
+const game = params.get('game') || 'flpybird';
+const build = params.get('build') || 'single';
+const base = `/dist/${build}/`;
+const status = document.getElementById('status');
+const setStatus = (s) => { status.textContent = s; window.__status = s; };
+
+window.__info = { crossOriginIsolated: self.crossOriginIsolated, game, build };
+setStatus(`launching ${game} on ${build} (crossOriginIsolated=${self.crossOriginIsolated})`);
+
+try {
+    const t0 = performance.now();
+    const nostalgist = await Nostalgist.launch({
+        element: document.getElementById('screen'),
+        core: {
+            name: 'dosbox_pure',
+            js: `${base}dosbox_pure_libretro.js`,
+            wasm: `${base}dosbox_pure_libretro.wasm`,
+        },
+        rom: `/games/${game}.zip`,
+        emscriptenModule: {
+            // emsdk 3.1.x pthread builds load their workers from a separate file
+            locateFile: (url, dir) => (url.endsWith('.worker.js') ? base + url : dir + url),
+            // ...and those workers import() this. Nostalgist passes a Blob, which import() rejects.
+            mainScriptUrlOrBlob: new URL(`${base}dosbox_pure_libretro.js`, location.href).href,
+        },
+        retroarchConfig: {
+            video_font_enable: false,
+            ...(params.has('perf') ? { log_verbosity: true, libretro_log_level: 1, frontend_log_level: 1 } : {}),
+        },
+        retroarchCoreConfig: {
+            dosbox_pure_cycles: params.get('cycles') || 'auto',
+            dosbox_pure_perfstats: params.get('perf') || 'none',
+        },
+    });
+    window.nostalgist = nostalgist;
+    window.__info.launchMs = Math.round(performance.now() - t0);
+    setStatus(`running ${game} (launch ${window.__info.launchMs}ms)`);
+} catch (err) {
+    console.error('launch failed', err);
+    setStatus(`error: ${err && (err.stack || err.message || err)}`);
+}
+</script>
+</body>
+</html>

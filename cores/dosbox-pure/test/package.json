@@ -1,0 +1,15 @@
+{
+    "name": "koin-dosbox-pure-test",
+    "private": true,
+    "type": "module",
+    "description": "Browser test harness for the DOSBox Pure web core build (not part of the koin.js package)",
+    "scripts": {
+        "games": "./fetch-games.sh",
+        "serve": "node server.mjs",
+        "serve:no-coi": "PORT=8081 node server.mjs --no-coi"
+    },
+    "dependencies": {
+        "nostalgist": "0.21.1",
+        "playwright": "^1.50.0"
+    }
+}
