@@ -51,6 +51,9 @@ try {
         retroarchCoreConfig: {
             dosbox_pure_cycles: params.get('cycles') || 'auto',
             dosbox_pure_perfstats: params.get('perf') || 'none',
+            // Fixed output rate ('true' = 60 fps). Not needed for correct speed: 70 Hz DOS modes keep
+            // real time on a 60 Hz browser (see README), but may help with tearing/pacing.
+            dosbox_pure_force60fps: params.get('forcefps') || 'false',
         },
     });
     window.nostalgist = nostalgist;

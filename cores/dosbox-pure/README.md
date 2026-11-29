@@ -70,6 +70,11 @@ pessimistic; the single vs threaded comparison is the useful part.
 | Launch time (Nostalgist.launch) | ~0.8 s | ~0.9 s |
 | CPU budget in Freedoom (median auto cycles) | ~42k | ~66k |
 
+dosbox_pure's own "Speed" stat reads ~85% in Freedoom on both builds. That is an artefact of comparing
+against the 70 Hz VGA refresh while the browser calls the core 60 times a second: a batch file printing
+the DOS clock (which counts emulated timer ticks; host clock sync is compiled out) advanced 30.4 s over
+30 s of wall time, so emulation keeps real time.
+
 The single-threaded build gets about 64% of the threaded build's CPU budget here. Part of that is the
 Asyncify cost; part is that the threaded build runs DOSBox on a second core next to the (software)
 renderer. For reference, dosbox_pure's "typical PC of year" table (`DBP_CyclesForYear`) uses 27k cycles
