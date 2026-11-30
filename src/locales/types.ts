@@ -13,6 +13,7 @@ export interface KoinTranslations {
         stopRecord: string;
         mute: string;
         unmute: string;
+        volume: string;
         help: string;
         full: string;
         keys: string;

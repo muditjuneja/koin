@@ -15,6 +15,7 @@ export const fr: KoinTranslations = {
         stopRecord: 'Arrêter l\'enregistrement',
         mute: 'Muet',
         unmute: 'Son',
+        volume: 'Volume',
         help: 'Aide',
         full: 'Plein écran',
         keys: 'Touches',

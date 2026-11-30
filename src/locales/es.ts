@@ -15,6 +15,7 @@ export const es: KoinTranslations = {
         stopRecord: 'Detener grabación',
         mute: 'Silenciar',
         unmute: 'Activar sonido',
+        volume: 'Volumen',
         help: 'Ayuda',
         full: 'Pantalla comp.', // Abbreviated
         keys: 'Teclas',

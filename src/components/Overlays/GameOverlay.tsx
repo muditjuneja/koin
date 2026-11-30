@@ -49,7 +49,7 @@ export default function GameOverlay({
             <p className="font-mono uppercase tracking-widest text-sm" style={{ color: systemColor }}>
               {message.title}
             </p>
-            <p className="text-xs mt-1 text-gray-500">{message.subtitle}</p>
+            <p className="text-xs mt-1 text-gray-400">{message.subtitle}</p>
           </div>
         </div>
       </div>
@@ -119,7 +119,7 @@ export default function GameOverlay({
             <p className="text-red-400 font-mono uppercase tracking-widest text-sm">
               {t.overlay.systemError}
             </p>
-            <p className="text-gray-500 text-xs mt-1 max-w-xs">
+            <p className="text-gray-400 text-xs mt-1 max-w-xs">
               {error || t.overlay.failedInit}
             </p>
           </div>
