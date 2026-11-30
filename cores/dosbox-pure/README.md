@@ -80,28 +80,36 @@ Asyncify cost; part is that the threaded build runs DOSBox on a second core next
 renderer. For reference, dosbox_pure's "typical PC of year" table (`DBP_CyclesForYear`) uses 27k cycles
 for 1992, 44k for 1993 and 55k for 1994.
 
-## Findings that matter for integrating into koin
+## Integration notes
 
-1. **Nostalgist bug with threaded cores.** Nostalgist 0.21.1 patches `readyPromiseResolve(Module)` in the core
+koin uses this build for `system="DOS"` (see `src/lib/dos.ts` and the README's MS-DOS section). Things the
+spike turned up, and where they're handled:
+
+1. **Nostalgist bug with threaded cores.** Nostalgist 0.21.x patches `readyPromiseResolve(Module)` in the core
    JS with `.replace()`, which only hits the first occurrence. pthread builds have two (worker path first),
-   so the main thread never gets `JSEvents` and launch fails in `updateKeyboardEventHandlers`. Fix:
-   `.replaceAll()`. The test server applies it in memory; koin would carry it in
-   `patches/nostalgist+0.21.1.patch` until it's fixed upstream. The single-threaded build doesn't need it.
+   so the main thread never gets `JSEvents` and launch fails in `updateKeyboardEventHandlers`. Handled here:
+   `build.sh` respells the worker-path call, so stock Nostalgist patches the right one. (koin's
+   `patches/nostalgist+0.21.1.patch` wouldn't reach consumers: Nostalgist isn't bundled into koin.) Worth
+   fixing upstream with `.replaceAll()`.
 2. **emsdk 3.1.x threaded workers.** They load a separate `*.worker.js` and `import()` `mainScriptUrlOrBlob`,
-   but Nostalgist passes a Blob, which `import()` rejects. Workaround: pass `emscriptenModule.locateFile`
-   and `emscriptenModule.mainScriptUrlOrBlob` (see `test/index.html`). A newer emsdk avoids both; untested.
-3. **DOS file saves.** Games that write their own save files go to
-   `saves/DOSBox-pure/<game>.pure.zip` in the emulator's filesystem. koin's cloud saves are save-state
-   based today, so this file needs to be persisted too, like SRAM.
-4. **MIDI.** dosbox_pure defaults to frontend MIDI, which the web build doesn't have
-   ("The frontend MIDI output is not set up correctly"). Default `dosbox_pure_midi` to the built-in SoundFont
-   synth (needs a small `.sf2` in the system folder) or disable it.
-5. **3dfx Voodoo.** dosbox_pure asks for a desktop OpenGL context for hardware Voodoo rendering; RetroArch's
+   but Nostalgist passes a Blob, which `import()` rejects. Handled in koin: `dosCoreSource()` passes
+   `emscriptenModule.locateFile` and `mainScriptUrlOrBlob`. A newer emsdk would avoid both; untested.
+3. **DOS file saves.** Games that write their own save files go to `saves/DOSBox-pure/<game>.pure.zip`.
+   Handled in koin: `onSaveData` / `initialSaveData` (`src/hooks/useSaveData.ts`).
+4. **MIDI.** dosbox_pure would use the frontend's MIDI driver, which the web build doesn't have. koin sets
+   `dosbox_pure_midi` to `disabled`, or to the `.sf2` given in `dos.soundFont` (placed in the system folder).
+5. **Keyboard.** RetroArch holds back from the core any key bound to a hotkey or a RetroPad/light gun button,
+   and its default light gun Start bind is Enter. koin clears every keyboard bind for DOS
+   (`dosRetroArchConfig()`).
+6. **3dfx Voodoo.** dosbox_pure asks for a desktop OpenGL context for hardware Voodoo rendering; RetroArch's
    web build is GLES, so it falls back to software. Only affects Glide games.
-6. **Packaging.** Real-world zips need care: FreeDOS packages expect a system-wide DPMI host (CWSDPMI had to be
-   added to Kraptor's zip). A `DOSBOX.BAT` at the zip root makes dosbox_pure skip its start menu.
-7. **Hosting.** Not on any CDN yet. The output needs to be published (R2, or a GitHub repo via jsDelivr like
-   koin's other cores) together with the GPL sources: the pinned refs plus the patch in this folder.
+7. **Packaging.** Real-world zips need care: FreeDOS packages expect a system-wide DPMI host (CWSDPMI had to be
+   added to Kraptor's zip). A `DOSBOX.BAT` at the zip root makes dosbox_pure skip its start menu; koin's
+   `dos.launch` does the same without touching the zip.
+8. **Hosting.** Not on any CDN yet. The output needs to be published (R2, or a GitHub repo via jsDelivr like
+   koin's other cores) together with the GPL sources: the pinned refs plus the patch in this folder. Serve it
+   with `Cross-Origin-Resource-Policy: cross-origin` (or same origin) so isolated pages can load it.
 
-Not verified here: audio output (the WebAudio driver starts, but headless Chromium can't confirm sound),
-real devices (desktop GPUs, phones, Safari), and touch/gamepad mapping.
+Covered by `npm run test:e2e:dos` (headless Chromium): both builds, typing, gamepad and touch input, save
+handover and restore, launch commands. Not verified: audible sound and MIDI, real devices (desktop GPUs,
+phones, Safari).
