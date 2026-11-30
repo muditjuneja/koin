@@ -184,6 +184,16 @@ describe.skipIf(!coreAvailable)('MS-DOS', () => {
         }
     });
 
+    it('plays a js-dos bundle: its autoexec starts the game', async () => {
+        const dos = await boot(baseUrl, { file: 'bundle.jsdos' });
+        try {
+            const { content } = await waitForSavedFile(dos.page, 'B.TXT');
+            expect(content.trim()).toBe('bundle');
+        } finally {
+            await dos.close();
+        }
+    });
+
     it('touch buttons send DOS keys (Start is Enter)', async () => {
         const dos = await boot(baseUrl);
         try {

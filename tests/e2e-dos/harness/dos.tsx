@@ -2,10 +2,12 @@ import { createRoot } from 'react-dom/client';
 import GamePlayer from '../../../src/components/GamePlayer';
 import { dispatchDosKey } from '../../../src/lib/dos';
 
-// ?game=<fixture>  ?build=single|threaded  ?launch=<DOS command>  ?nocore=1 (leave dos.coreBaseUrl unset)
+// ?game=<fixture>  ?file=<fixture file name, default <game>.zip>  ?build=single|threaded
+// ?launch=<DOS command>  ?nocore=1 (leave dos.coreBaseUrl unset)
 // window.__initialSaveData (base64, set by the test before load) is passed as initialSaveData.
 const params = new URLSearchParams(location.search);
 const game = params.get('game') ?? 'prompt';
+const file = params.get('file') ?? `${game}.zip`;
 const w = window as any;
 w.__saves = [] as string[];
 /** What an on-screen touch button does on DOS (GamePlayer wires the VirtualController to this) */
@@ -24,8 +26,8 @@ function Dos() {
     return (
         <div style={{ width: '100vw', height: '100vh' }}>
             <GamePlayer
-                romUrl={`${location.origin}/fixtures/${game}.zip`}
-                romFileName={`${game}.zip`}
+                romUrl={`${location.origin}/fixtures/${file}`}
+                romFileName={file}
                 system="DOS"
                 title="DOS test"
                 dos={{

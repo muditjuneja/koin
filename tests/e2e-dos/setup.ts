@@ -69,6 +69,17 @@ function writeFixtures() {
     writeFileSync(path.join(fixtures, 'launch.zip'), zipStore({
         'DATA.TXT': 'launched\r\n',
     }));
+    // A js-dos bundle laid out like the ones js-dos (and dosvalley.com) use: the config in
+    // .jsdos/dosbox.conf, whose autoexec mounts the bundle and runs autorun.bat
+    writeFileSync(path.join(fixtures, 'bundle.jsdos'), zipStore({
+        '.jsdos/dosbox.conf': [
+            '[sdl]', 'autolock=true', '[cpu]', 'cycles=max', '[autoexec]',
+            'echo off', 'mount c .', 'c:', 'type jsdos~1/readme.txt', 'echo on', 'autorun.bat',
+            '# Generated using https://js-dos.com', '',
+        ].join('\n'),
+        '.jsdos/readme.txt': 'js-dos bundle\r\n',
+        'autorun.bat': bat('@ECHO OFF', 'ECHO bundle>B.TXT'),
+    }));
 }
 
 const CONTENT_TYPES: Record<string, string> = {

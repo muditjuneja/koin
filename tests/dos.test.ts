@@ -114,9 +114,9 @@ describe('dosCoreOptions', () => {
         expect(dosCoreOptions({ soundFontName: 'gm.sf2' }).dosbox_pure_midi).toBe('gm.sf2');
     });
 
-    it('reads the launch conf only when there is one', () => {
+    it('reads <game>.conf only when koin writes one', () => {
         expect(dosCoreOptions().dosbox_pure_conf).toBeUndefined();
-        expect(dosCoreOptions({ launch: true }).dosbox_pure_conf).toBe('outside');
+        expect(dosCoreOptions({ conf: true }).dosbox_pure_conf).toBe('outside');
     });
 
     it('lets coreOptions override the defaults', () => {

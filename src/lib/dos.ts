@@ -144,11 +144,12 @@ export function dosRetroArchConfig(): Record<string, string | number | boolean> 
 
 /**
  * DOSBox Pure core options koin sets, with `overrides` (DosOptions.coreOptions) applied last.
- * `soundFontName` is the .sf2 file placed in the system folder, if any.
+ * `soundFontName` is the .sf2 file placed in the system folder, if any; `conf` says koin
+ * writes a `<game>.conf` (launch commands, or a js-dos bundle's config).
  */
-export function dosCoreOptions({ soundFontName, launch, overrides }: {
+export function dosCoreOptions({ soundFontName, conf, overrides }: {
     soundFontName?: string;
-    launch?: boolean;
+    conf?: boolean;
     overrides?: Record<string, string>;
 } = {}): Record<string, string> {
     return {
@@ -156,8 +157,8 @@ export function dosCoreOptions({ soundFontName, launch, overrides }: {
         dosbox_pure_midi: soundFontName ?? 'disabled',
         // Gamepad L3 opens DOSBox Pure's menu, which has the on-screen keyboard
         dosbox_pure_on_screen_keyboard: 'true',
-        // Read `<game>.conf` next to the game: that's where koin writes the launch commands
-        ...(launch ? { dosbox_pure_conf: 'outside' } : {}),
+        // Read `<game>.conf` next to the game: that's where koin writes launch commands and bundle configs
+        ...(conf ? { dosbox_pure_conf: 'outside' } : {}),
         ...overrides,
     };
 }
@@ -242,9 +243,14 @@ export function writeDosSaveData(fs: EmscriptenFSLike, base: string, data: Uint8
     }
 }
 
-export function writeDosLaunchConf(fs: EmscriptenFSLike, base: string, launch: string | string[]): void {
+/** Writes the DOSBox config DOSBox Pure reads for the game (with dosbox_pure_conf 'outside') */
+export function writeDosConf(fs: EmscriptenFSLike, base: string, conf: string): void {
     fs.mkdirTree(DOS_CONTENT_DIR);
-    fs.writeFile(`${DOS_CONTENT_DIR}/${base}.conf`, buildDosLaunchConf(launch));
+    fs.writeFile(`${DOS_CONTENT_DIR}/${base}.conf`, conf);
+}
+
+export function writeDosLaunchConf(fs: EmscriptenFSLike, base: string, launch: string | string[]): void {
+    writeDosConf(fs, base, buildDosLaunchConf(launch));
 }
 
 /**

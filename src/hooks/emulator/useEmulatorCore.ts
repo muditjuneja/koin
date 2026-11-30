@@ -25,7 +25,9 @@ import {
     dosSoundFontFile,
     writeDosSaveData,
     writeDosLaunchConf,
+    writeDosConf,
 } from '../../lib/dos';
+import { isJsDosBundle, jsdosLoadName, readJsDosConf, jsdosToDosboxConf } from '../../lib/jsdos';
 
 /**
  * Builds the Error to forward to onError, given the friendlier message
@@ -249,8 +251,11 @@ export function useEmulatorCore({
                 core = source.core;
                 dosEmscriptenModule = source.emscriptenModule;
             }
-            // DOSBox Pure decides how to load the game from its extension and names the save zip after it
-            const dosFileName = isDos ? dosRomFileName(romFileName, romUrl) : undefined;
+            // DOSBox Pure decides how to load the game from its extension and names the save zip after it.
+            // A js-dos bundle is a zip, loaded under a .zip name (DOSBox Pure doesn't know .jsdos).
+            const dosSourceName = isDos ? dosRomFileName(romFileName, romUrl) : undefined;
+            const isBundle = !!dosSourceName && isJsDosBundle(dosSourceName);
+            const dosFileName = dosSourceName && isBundle ? jsdosLoadName(dosSourceName) : dosSourceName;
 
             let romOption: any = isDos ? { fileName: dosFileName, fileContent: romUrl } : romUrl;
 
@@ -281,6 +286,19 @@ export function useEmulatorCore({
                 }
             } else if (romFileName && !isDos) {
                 romOption = { fileName: romFileName, fileContent: romUrl };
+            }
+
+            // js-dos bundle: its DOSBox config (with the autoexec that starts the game) lives inside the
+            // zip, so the bundle is fetched here, once, and handed to Nostalgist as a blob
+            let dosConf: string | undefined;
+            if (isBundle) {
+                if (!(romOption.fileContent instanceof Blob)) {
+                    const response = await fetch(romUrl);
+                    if (!response.ok) throw new Error(`Failed to download ${dosSourceName}: HTTP ${response.status}`);
+                    romOption = { fileName: dosFileName, fileContent: await response.blob() };
+                }
+                const bundleConf = await readJsDosConf(romOption.fileContent as Blob);
+                if (bundleConf) dosConf = jsdosToDosboxConf(bundleConf, dosOptions.launch);
             }
 
             // Build input configuration from custom controls. On DOS the keyboard is the
@@ -377,7 +395,7 @@ export function useEmulatorCore({
             if (isDos) {
                 prepareOptions.retroarchCoreConfig = dosCoreOptions({
                     soundFontName: soundFont?.fileName,
-                    launch: !!dosOptions.launch,
+                    conf: !!dosConf || !!dosOptions.launch,
                     overrides: dosOptions.coreOptions,
                 });
                 if (dosEmscriptenModule) prepareOptions.emscriptenModule = dosEmscriptenModule;
@@ -423,13 +441,14 @@ export function useEmulatorCore({
                 fs.writeFile(remap.path, remap.contents);
             }
 
-            // DOS: put the game's save zip back and write the launch commands, before it boots
+            // DOS: put the game's save zip back and write its config (bundle config or launch commands), before it boots
             if (isDos && dosFileName) {
                 const fs = nostalgist.getEmscriptenFS();
                 const base = dosContentBaseName(dosFileName);
                 const saveData = initialSaveDataRef.current;
                 if (saveData) writeDosSaveData(fs, base, new Uint8Array(await saveData.arrayBuffer()));
-                if (dosOptions.launch) writeDosLaunchConf(fs, base, dosOptions.launch);
+                if (dosConf) writeDosConf(fs, base, dosConf);
+                else if (dosOptions.launch) writeDosLaunchConf(fs, base, dosOptions.launch);
             }
 
             nostalgistRef.current = nostalgist;

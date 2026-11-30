@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `dos.launch` runs DOS commands at boot instead of DOSBox Pure's start menu; `dos.soundFont` enables MIDI music;
     `dos.pointerLock` locks the mouse; `dos.coreOptions` sets DOSBox Pure options.
   - Gamepads use DOSBox Pure's key mapping; on-screen touch buttons send the same keys.
+  - js-dos bundles (`.jsdos`) play as they are: the bundle's DOSBox config and autoexec are read in the browser.
   - Browser test suite: `npm run test:e2e:dos`.
 
 ## [1.5.0] - 2026-09-20

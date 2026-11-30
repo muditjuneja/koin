@@ -153,6 +153,9 @@ build's output (the `single/` and `threaded/` folders) and point `dos.coreBaseUr
 
 - **Games**: a `.zip` (or `.dosz`) of the game's folder, which becomes drive C:. `.exe`/`.com`/`.bat`
   files and CD images work too. `.zip` also means Arcade, so pass `system="DOS"` explicitly.
+- **js-dos bundles**: `.jsdos` files play as they are (`romFileName` ending in `.jsdos`). koin reads the
+  bundle's `.jsdos/dosbox.conf`, keeps its DOSBox settings and the autoexec that starts the game, and drops
+  the js-dos-only parts. `dos.launch`, if given, replaces that autoexec.
 - **Core build**: the faster threaded build on cross-origin isolated pages (COOP/COEP headers, see
   [Requirements](#requirements)), the single-threaded build anywhere else. `dos.build` forces one.
 - **Keyboard**: goes straight to DOS, every key including F-keys and Esc. The player's F-key
