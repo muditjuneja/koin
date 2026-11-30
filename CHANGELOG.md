@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Gamepads use DOSBox Pure's key mapping; on-screen touch buttons send the same keys.
   - js-dos bundles (`.jsdos`) play as they are: the bundle's DOSBox config and autoexec are read in the browser.
   - Browser test suite: `npm run test:e2e:dos`.
+- **`autoStart` prop**: starts the game as soon as it's ready instead of showing the PLAY screen, for pages that already had the player click a Play button of their own.
 
 ## [1.5.0] - 2026-09-20
 

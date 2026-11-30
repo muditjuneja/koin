@@ -3,7 +3,7 @@ import GamePlayer from '../../../src/components/GamePlayer';
 import { dispatchDosKey } from '../../../src/lib/dos';
 
 // ?game=<fixture>  ?file=<fixture file name, default <game>.zip>  ?build=single|threaded
-// ?launch=<DOS command>  ?nocore=1 (leave dos.coreBaseUrl unset)
+// ?launch=<DOS command>  ?nocore=1 (leave dos.coreBaseUrl unset)  ?autostart=1 (GamePlayer autoStart)
 // window.__initialSaveData (base64, set by the test before load) is passed as initialSaveData.
 const params = new URLSearchParams(location.search);
 const game = params.get('game') ?? 'prompt';
@@ -30,6 +30,7 @@ function Dos() {
                 romFileName={file}
                 system="DOS"
                 title="DOS test"
+                autoStart={params.has('autostart')}
                 dos={{
                     coreBaseUrl: params.has('nocore') ? undefined : `${location.origin}/cores`,
                     build: (params.get('build') as 'single' | 'threaded' | null) ?? 'auto',

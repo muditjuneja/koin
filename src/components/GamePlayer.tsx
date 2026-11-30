@@ -235,6 +235,15 @@ const GamePlayerInner = memo(function GamePlayerInner(
         status === 'ready' ? start() : togglePause();
     }, [status, start, togglePause]);
 
+    // autoStart: start as soon as the emulator is ready, skipping the PLAY screen. For pages where the
+    // player already pressed a Play button of their own (browsers allow sound after any click on the page).
+    const autoStartedRef = useRef(false);
+    useEffect(() => {
+        if (!props.autoStart || status !== 'ready' || autoStartedRef.current) return;
+        autoStartedRef.current = true;
+        void start();
+    }, [props.autoStart, status, start]);
+
     const handleScreenshot = useCallback(async () => {
         const result = await screenshot();
         if (result && onScreenshotCaptured) {

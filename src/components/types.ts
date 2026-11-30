@@ -48,6 +48,11 @@ export interface GamePlayerProps {
     shader?: string; // CRT shader preset (e.g., 'crt/crt-lottes')
     onShaderChange?: (shader: string, requiresRestart: boolean) => void; // Called when user changes shader mid-game
     initialSlot?: number; // Auto-load save from this slot on start
+    /**
+     * Start the game as soon as it's ready instead of showing the PLAY screen. Use it when the page
+     * already had the player click to play (browsers only allow sound after a click on the page).
+     */
+    autoStart?: boolean;
 
     // Save/Load Handlers
     onSaveState?: (slot: number, blob: Blob, screenshot?: string) => Promise<void>;

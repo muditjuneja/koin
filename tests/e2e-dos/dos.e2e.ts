@@ -60,7 +60,7 @@ function fakeGamepad() {
     };
 }
 
-async function boot(url: string, query: Record<string, string> = {}, initialSaveData?: string, { gamepad = false } = {}): Promise<DosPage> {
+async function boot(url: string, query: Record<string, string> = {}, initialSaveData?: string, { gamepad = false, pressPlay = true } = {}): Promise<DosPage> {
     const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
     const page = await context.newPage();
     if (gamepad) await page.addInitScript(fakeGamepad);
@@ -72,7 +72,7 @@ async function boot(url: string, query: Record<string, string> = {}, initialSave
     page.on('pageerror', (err) => console.error('[dos pageerror]', err.message));
     if (initialSaveData) await page.addInitScript((data) => { (window as any).__initialSaveData = data; }, initialSaveData);
     await page.goto(`${url}/dos.html?${new URLSearchParams(query)}`);
-    await pressStart(page);
+    if (pressPlay) await pressStart(page);
     await waitFor(page, () => (window as any).__ready === true || !!(window as any).__error, 'DOS to boot', 60_000);
     const error = await page.evaluate(() => (window as any).__error as string | undefined);
     if (error) throw new Error(`boot failed: ${error}`);
@@ -189,6 +189,16 @@ describe.skipIf(!coreAvailable)('MS-DOS', () => {
         try {
             const { content } = await waitForSavedFile(dos.page, 'B.TXT');
             expect(content.trim()).toBe('bundle');
+        } finally {
+            await dos.close();
+        }
+    });
+
+    it('autoStart starts the game without the PLAY screen', async () => {
+        const dos = await boot(baseUrl, { game: 'launch', launch: 'COPY DATA.TXT L.TXT', autostart: '1' }, undefined, { pressPlay: false });
+        try {
+            const { content } = await waitForSavedFile(dos.page, 'L.TXT');
+            expect(content.trim()).toBe('launched');
         } finally {
             await dos.close();
         }
