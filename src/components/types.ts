@@ -4,6 +4,7 @@ import { ShaderPresetId } from '../lib/shader-presets';
 import { KeyboardMapping, DEFAULT_KEYBOARD } from '../lib/controls';
 import { RACredentials, RAGameExtended, RAAchievement } from '../lib/retroachievements';
 import { KoinTranslations, RecursivePartial } from '../locales/types';
+import type { DosOptions } from '../lib/dos';
 
 export interface SaveSlot {
     slot: number;
@@ -55,6 +56,16 @@ export interface GamePlayerProps {
     onGetSaveSlots?: () => Promise<SaveSlot[]>;
     onDeleteSaveState?: (slot: number) => Promise<void>;
     initialSaveState?: Blob;
+    /**
+     * In-game save data: files the game writes itself (as opposed to save states).
+     * Currently DOS only: DOSBox Pure keeps every change a game makes to its files in one zip.
+     * Pass the last one back here and it's restored before the game boots.
+     */
+    initialSaveData?: Blob;
+    /** Called with the full save data (see `initialSaveData`) whenever the game changes it. */
+    onSaveData?: (data: Blob) => void | Promise<void>;
+    /** MS-DOS settings (core location, launch command, SoundFont). `dos.coreBaseUrl` is required for DOS. */
+    dos?: DosOptions;
     onScreenshotCaptured?: (image: string | Blob) => void;
     autoSaveInterval?: number; // Time in ms for auto-save (default: 60000)
 

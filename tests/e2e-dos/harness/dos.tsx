@@ -1,0 +1,51 @@
+import { createRoot } from 'react-dom/client';
+import GamePlayer from '../../../src/components/GamePlayer';
+import { dispatchDosKey } from '../../../src/lib/dos';
+
+// ?game=<fixture>  ?build=single|threaded  ?launch=<DOS command>  ?nocore=1 (leave dos.coreBaseUrl unset)
+// window.__initialSaveData (base64, set by the test before load) is passed as initialSaveData.
+const params = new URLSearchParams(location.search);
+const game = params.get('game') ?? 'prompt';
+const w = window as any;
+w.__saves = [] as string[];
+/** What an on-screen touch button does on DOS (GamePlayer wires the VirtualController to this) */
+w.__touch = (button: string, type: 'keydown' | 'keyup') => dispatchDosKey(document.querySelector('canvas'), button, type);
+
+const toBase64 = (bytes: Uint8Array) => {
+    let s = '';
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s);
+};
+const initialSaveData = w.__initialSaveData
+    ? new Blob([Uint8Array.from(atob(w.__initialSaveData as string), (c) => c.charCodeAt(0))])
+    : undefined;
+
+function Dos() {
+    return (
+        <div style={{ width: '100vw', height: '100vh' }}>
+            <GamePlayer
+                romUrl={`${location.origin}/fixtures/${game}.zip`}
+                romFileName={`${game}.zip`}
+                system="DOS"
+                title="DOS test"
+                dos={{
+                    coreBaseUrl: params.has('nocore') ? undefined : `${location.origin}/cores`,
+                    build: (params.get('build') as 'single' | 'threaded' | null) ?? 'auto',
+                    launch: params.get('launch') ?? undefined,
+                }}
+                initialSaveData={initialSaveData}
+                onSaveData={async (blob) => {
+                    w.__saves.push(toBase64(new Uint8Array(await blob.arrayBuffer())));
+                }}
+                onReady={() => {
+                    w.__ready = true;
+                }}
+                onError={(err) => {
+                    w.__error = err.message;
+                }}
+            />
+        </div>
+    );
+}
+
+createRoot(document.getElementById('root')!).render(<Dos />);

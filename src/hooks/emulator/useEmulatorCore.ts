@@ -13,6 +13,19 @@ import { EmulatorStatus, SpeedMultiplier, RetroAchievementsConfig, CustomCoreSou
 import { getCachedRom, fetchAndCacheRom } from '../../lib/rom-cache';
 import { getSystem } from '../../lib/systems';
 import { describeRomLoadError } from '../../lib/game-player-utils';
+import {
+    DosOptions,
+    isDosSystem,
+    resolveDosBuild,
+    dosCoreSource,
+    dosRetroArchConfig,
+    dosCoreOptions,
+    dosRomFileName,
+    dosContentBaseName,
+    dosSoundFontFile,
+    writeDosSaveData,
+    writeDosLaunchConf,
+} from '../../lib/dos';
 
 /**
  * Builds the Error to forward to onError, given the friendlier message
@@ -45,6 +58,10 @@ interface UseEmulatorCoreProps {
     initialVolume?: number;
     romFileName?: string;
     shader?: string; // CRT shader preset name (e.g., 'crt/crt-lottes')
+    /** MS-DOS settings; read when the emulator is prepared */
+    dos?: DosOptions;
+    /** In-game save data restored before boot (DOS: DOSBox Pure's save zip); read when prepared */
+    initialSaveData?: Blob;
     onReady?: () => void;
     onError?: (error: Error) => void;
 }
@@ -89,6 +106,8 @@ export function useEmulatorCore({
     initialVolume = 100,
     romFileName,
     shader,
+    dos,
+    initialSaveData,
     onReady,
     onError,
 }: UseEmulatorCoreProps): UseEmulatorCoreReturn {
@@ -103,6 +122,13 @@ export function useEmulatorCore({
     const nostalgistRef = useRef<Nostalgist | null>(null);
     const getNostalgistInstance = useCallback(() => nostalgistRef.current, []);
     const isStartingRef = useRef(false); // Prevent double start
+
+    // Boot-time settings that are commonly passed as inline objects: read at prepare time
+    // rather than listed as prepare's dependencies, so a re-render doesn't recreate it
+    const dosRef = useRef(dos);
+    dosRef.current = dos;
+    const initialSaveDataRef = useRef(initialSaveData);
+    initialSaveDataRef.current = initialSaveData;
 
     // Keep callbacks in refs so caller inline functions do not invalidate prepare, start, or screenshot callbacks
     const getCanvasElementRef = useRef(getCanvasElement);
@@ -210,9 +236,23 @@ export function useEmulatorCore({
 
             // `coreOverride` may be a plain core name (must be one Nostalgist ships out
             // of the box), or a fully custom { name, js, wasm } source — see CustomCoreSource.
-            const core = coreOverride || getCore(system);
+            const isDos = isDosSystem(system);
+            const dosOptions = dosRef.current ?? {};
+            let dosEmscriptenModule: ReturnType<typeof dosCoreSource>['emscriptenModule'];
+            let core: string | CustomCoreSource = coreOverride || getCore(system);
+            if (isDos && !coreOverride) {
+                // DOSBox Pure isn't on Nostalgist's CDN: it's the koin-built core (cores/dosbox-pure)
+                if (!dosOptions.coreBaseUrl) {
+                    throw new Error('MS-DOS needs the DOSBox Pure web core: set dos.coreBaseUrl to where cores/dosbox-pure/build.sh output is hosted');
+                }
+                const source = dosCoreSource(dosOptions.coreBaseUrl, resolveDosBuild(dosOptions.build));
+                core = source.core;
+                dosEmscriptenModule = source.emscriptenModule;
+            }
+            // DOSBox Pure decides how to load the game from its extension and names the save zip after it
+            const dosFileName = isDos ? dosRomFileName(romFileName, romUrl) : undefined;
 
-            let romOption: any = romUrl;
+            let romOption: any = isDos ? { fileName: dosFileName, fileContent: romUrl } : romUrl;
 
             // Attempt to load from cache if romId is provided
             if (romId) {
@@ -228,7 +268,7 @@ export function useEmulatorCore({
 
                     if (blob) {
                         romOption = {
-                            fileName: romFileName || 'rom.bin',
+                            fileName: dosFileName || romFileName || 'rom.bin',
                             fileContent: blob
                         };
                     }
@@ -239,19 +279,23 @@ export function useEmulatorCore({
                     );
                     // Fallback to URL is implicit (romOption = romUrl)
                 }
-            } else if (romFileName) {
+            } else if (romFileName && !isDos) {
                 romOption = { fileName: romFileName, fileContent: romUrl };
             }
 
-            // Build input configuration from custom controls
+            // Build input configuration from custom controls. On DOS the keyboard is the
+            // machine's keyboard, so no key -> gamepad mapping (dosRetroArchConfig clears them all).
             const inputConfig = {
-                ...buildRetroArchConfig({ keyboard: keyboardControls, gamepads: gamepadBindings }),
+                ...buildRetroArchConfig({ keyboard: isDos ? undefined : keyboardControls, gamepads: gamepadBindings }),
                 ...(coop ? coopRetroArchConfig() : {}),
             };
 
             // 2. Get optimized config based on system tier
             const currentSystem = system;
-            const specificConfig = getOptimizedConfig(currentSystem);
+            const specificConfig = {
+                ...getOptimizedConfig(currentSystem),
+                ...(isDos ? dosRetroArchConfig() : {}),
+            };
 
             // Check if performance mode (threading) is active
             if (specificConfig.video_threaded) {
@@ -329,10 +373,24 @@ export function useEmulatorCore({
                 } : {},
             };
 
+            const soundFont = isDos && dosOptions.soundFont ? dosSoundFontFile(dosOptions.soundFont) : undefined;
+            if (isDos) {
+                prepareOptions.retroarchCoreConfig = dosCoreOptions({
+                    soundFontName: soundFont?.fileName,
+                    launch: !!dosOptions.launch,
+                    overrides: dosOptions.coreOptions,
+                });
+                if (dosEmscriptenModule) prepareOptions.emscriptenModule = dosEmscriptenModule;
+            }
+
             // Handle BIOS
             if (biosUrl) {
                 // Pass BIOS URL or object directly to Nostalgist
                 prepareOptions.bios = biosUrl;
+            }
+            // The SoundFont goes into the system folder alongside any BIOS
+            if (soundFont) {
+                prepareOptions.bios = [...(biosUrl ? [biosUrl] : []), soundFont];
             }
 
             // Note: Custom resolvers are NOT needed when using { name, js, wasm } format
@@ -363,6 +421,15 @@ export function useEmulatorCore({
                 const fs = nostalgist.getEmscriptenFS();
                 fs.mkdirTree(remap.path.slice(0, remap.path.lastIndexOf('/')));
                 fs.writeFile(remap.path, remap.contents);
+            }
+
+            // DOS: put the game's save zip back and write the launch commands, before it boots
+            if (isDos && dosFileName) {
+                const fs = nostalgist.getEmscriptenFS();
+                const base = dosContentBaseName(dosFileName);
+                const saveData = initialSaveDataRef.current;
+                if (saveData) writeDosSaveData(fs, base, new Uint8Array(await saveData.arrayBuffer()));
+                if (dosOptions.launch) writeDosLaunchConf(fs, base, dosOptions.launch);
             }
 
             nostalgistRef.current = nostalgist;

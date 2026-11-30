@@ -24,6 +24,7 @@ import { useCoopHostBinding } from '../hooks/useCoopHostBinding';
 import { useCoopPeerNotifications } from '../hooks/useCoopPeerNotifications';
 import { GamePlayerProps } from './types';
 import { KeyboardMapping } from '../lib/controls';
+import { isDosSystem, isKeyboardSystem, DOS_TOUCH_KEYS, dispatchDosKey } from '../lib/dos';
 import { sendTelemetry } from '../lib/telemetry';
 import { KoinI18nProvider } from '../hooks/useKoinTranslation';
 import { en, es, fr } from '../locales';
@@ -344,9 +345,38 @@ const GamePlayerInner = memo(function GamePlayerInner(
         });
     }, [pause, resume]);
 
+    // On a computer (DOS) every key belongs to the emulated machine: F-keys are game keys there,
+    // so the player's F-key shortcuts are off (the same actions stay in the control bar)
+    const keyboardSystem = isKeyboardSystem(system);
+
+    // DOS touch buttons send keys (DOSBox Pure's Generic Keyboard preset) rather than gamepad presses
+    const isDos = isDosSystem(system);
+    const dosTouchDown = useCallback((button: string) => dispatchDosKey(canvasRef.current, button, 'keydown'), [canvasRef]);
+    const dosTouchUp = useCallback((button: string) => dispatchDosKey(canvasRef.current, button, 'keyup'), [canvasRef]);
+
+    // dos.pointerLock: clicking the game locks the mouse to it (the browser releases it on Esc)
+    const dosPointerLock = isDos && !!props.dos?.pointerLock && !isMobile;
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!dosPointerLock || !canvas) return;
+        const lock = () => {
+            if (document.pointerLockElement === canvas) return;
+            // Promise-returning in current browsers; a refused lock (no user gesture) isn't an error worth surfacing
+            void Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+        };
+        canvas.addEventListener('click', lock);
+        return () => canvas.removeEventListener('click', lock);
+    }, [dosPointerLock, canvasRef]);
+
     // Keyboard shortcuts
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && showShortcutsModal) {
+                setShowShortcutsModal(false);
+                resume(); // Resume when closing with Escape
+                return;
+            }
+            if (keyboardSystem) return;
             if (e.key === 'F1') {
                 e.preventDefault();
                 handleToggleShortcuts();
@@ -367,14 +397,10 @@ const GamePlayerInner = memo(function GamePlayerInner(
                 e.preventDefault();
                 handleToggleMute();
             }
-            if (e.key === 'Escape' && showShortcutsModal) {
-                setShowShortcutsModal(false);
-                resume(); // Resume when closing with Escape
-            }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [handleToggleShortcuts, handleTogglePerformanceOverlay, handleToggleInputDisplay, handleToggleRecording, handleToggleMute, showShortcutsModal, resume]);
+    }, [keyboardSystem, handleToggleShortcuts, handleTogglePerformanceOverlay, handleToggleInputDisplay, handleToggleRecording, handleToggleMute, showShortcutsModal, resume]);
 
     return (
         <div className="koin-scope" style={{ display: 'contents' }}>
@@ -403,11 +429,11 @@ const GamePlayerInner = memo(function GamePlayerInner(
                         <VirtualController
                             system={system}
                             isRunning={status === 'running' || status === 'paused'}
-                            controls={controls}
+                            controls={isDos ? DOS_TOUCH_KEYS : controls}
                             systemColor={systemColor}
                             hapticsEnabled={settings.hapticsEnabled}
-                            onButtonDown={nostalgist.pressDown}
-                            onButtonUp={nostalgist.pressUp}
+                            onButtonDown={isDos ? dosTouchDown : nostalgist.pressDown}
+                            onButtonUp={isDos ? dosTouchUp : nostalgist.pressUp}
                             onPause={nostalgist.pause}
                             onResume={nostalgist.resume}
                             virtualControlsVisible={virtualControlsVisible}

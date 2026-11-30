@@ -103,6 +103,20 @@ for variant in $VARIANTS; do
     cp "$WORK/retroarch/dosbox_pure_libretro.js" "$WORK/retroarch/dosbox_pure_libretro.wasm" "$OUT/$variant/"
     if [ "$variant" = "threaded" ]; then
         cp "$WORK/retroarch/dosbox_pure_libretro.worker.js" "$OUT/$variant/"
+        # Nostalgist (0.21.x) patches the first `readyPromiseResolve(Module)` in a core's JS with
+        # String.replace. pthread builds have a second one on the worker path, which comes first,
+        # so Nostalgist patches that one and the main thread never gets JSEvents (launch fails).
+        # Respell the worker's call so the main thread's is the only match; workers don't need
+        # what Nostalgist adds.
+        node -e '
+            const fs = require("fs"), file = process.argv[1];
+            const js = fs.readFileSync(file, "utf8");
+            const worker = "if(ENVIRONMENT_IS_PTHREAD){readyPromiseResolve(Module);";
+            if (js.split(worker).length !== 2 || js.split("readyPromiseResolve(Module)").length !== 3) {
+                console.error("unexpected core JS layout, can not apply the Nostalgist workaround"); process.exit(1);
+            }
+            fs.writeFileSync(file, js.replace(worker, "if(ENVIRONMENT_IS_PTHREAD){readyPromiseResolve( Module);"));
+        ' "$OUT/$variant/dosbox_pure_libretro.js"
     fi
     cp "$WORK/dosbox-pure/LICENSE" "$OUT/$variant/LICENSE.dosbox-pure"
     cp "$WORK/retroarch/COPYING" "$OUT/$variant/LICENSE.retroarch"

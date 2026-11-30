@@ -85,6 +85,7 @@ export interface KoinTranslations {
         insertCoin: string;
         insertCoinTitle: string;
         controlsHintTitle: string;
+        dosControlsHint: string;
         coopJoinedTitle: string;
         coopPlayerJoined: string;
         coopSpectatorJoined: string;

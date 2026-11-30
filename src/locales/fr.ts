@@ -87,6 +87,7 @@ export const fr: KoinTranslations = {
         insertCoin: 'Appuyez sur SHIFT pour insérer une pièce',
         insertCoinTitle: '🪙 Insérer Pièce',
         controlsHintTitle: '🎮 Commandes',
+        dosControlsHint: 'Votre clavier va directement à DOS. Sur une manette, L3 ouvre le menu avec un clavier à l\'écran.',
         coopJoinedTitle: '👋 Coop',
         coopPlayerJoined: '{{name}} a rejoint en tant que Joueur {{slot}}',
         coopSpectatorJoined: '{{name}} regarde',
