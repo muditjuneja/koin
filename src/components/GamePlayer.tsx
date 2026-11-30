@@ -20,13 +20,14 @@ import ErrorBoundary from './UI/ErrorBoundary';
 
 import { useGamePlayer } from '../hooks/useGamePlayer';
 import { usePlayerPersistence } from '../hooks/usePlayerPersistence';
+import { useDosMouseSpeed } from '../hooks/useDosMouseSpeed';
 import { useCoopHostBinding } from '../hooks/useCoopHostBinding';
 import { useCoopPeerNotifications } from '../hooks/useCoopPeerNotifications';
 import { GamePlayerProps } from './types';
 import { KeyboardMapping } from '../lib/controls';
 import { isDosSystem, isKeyboardSystem, DOS_TOUCH_KEYS, dispatchDosKey } from '../lib/dos';
 import { sendTelemetry } from '../lib/telemetry';
-import { KoinI18nProvider } from '../hooks/useKoinTranslation';
+import { KoinI18nProvider, useKoinTranslation } from '../hooks/useKoinTranslation';
 import { en, es, fr } from '../locales';
 import { deepMerge } from '../lib/common-utils';
 import { KoinTranslations } from '../locales/types';
@@ -42,6 +43,7 @@ const GamePlayerInner = memo(function GamePlayerInner(
     props: GamePlayerInnerProps
 ) {
     // -- Persistence Hook --
+    const t = useKoinTranslation();
     const { settings, updateSettings, isLoaded: settingsLoaded } = usePlayerPersistence();
 
     // Stable string label for the active core, whether `core` is a plain name or a
@@ -362,6 +364,12 @@ const GamePlayerInner = memo(function GamePlayerInner(
     const isDos = isDosSystem(system);
     const dosTouchDown = useCallback((button: string) => dispatchDosKey(canvasRef.current, button, 'keydown'), [canvasRef]);
     const dosTouchUp = useCallback((button: string) => dispatchDosKey(canvasRef.current, button, 'keyup'), [canvasRef]);
+    // Toolbar Keyboard button: a press of the key bound to L3, which opens DOSBox Pure's on-screen keyboard.
+    // Held for a few frames, since the core reads input once per frame.
+    const handleDosKeyboard = useCallback(() => {
+        dispatchDosKey(canvasRef.current, 'l3', 'keydown');
+        setTimeout(() => dispatchDosKey(canvasRef.current, 'l3', 'keyup'), 100);
+    }, [canvasRef]);
 
     // dos.pointerLock: clicking the game locks the mouse to it (the browser releases it on Esc)
     const dosPointerLock = isDos && !!props.dos?.pointerLock && !isMobile;
@@ -377,14 +385,38 @@ const GamePlayerInner = memo(function GamePlayerInner(
         return () => canvas.removeEventListener('click', lock);
     }, [dosPointerLock, canvasRef]);
 
+    // "Click to capture the mouse" hint: until the first capture, and for a few seconds after the
+    // browser releases it (Esc), so players know how to get it back
+    const [mouseCaptured, setMouseCaptured] = useState(false);
+    const [captureHint, setCaptureHint] = useState(true);
+    useEffect(() => {
+        if (!dosPointerLock) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const onChange = () => {
+            const locked = document.pointerLockElement === canvasRef.current && !!canvasRef.current;
+            setMouseCaptured(locked);
+            clearTimeout(timer);
+            if (locked) setCaptureHint(false);
+            else {
+                setCaptureHint(true);
+                timer = setTimeout(() => setCaptureHint(false), 4000);
+            }
+        };
+        document.addEventListener('pointerlockchange', onChange);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('pointerlockchange', onChange);
+        };
+    }, [dosPointerLock, canvasRef]);
+
+    // DOS mouse sensitivity: the player's choice (remembered), else dos.mouseSpeed
+    const dosMouseSpeed = Math.min(3, Math.max(0.2, settings.dosMouseSpeed ?? props.dos?.mouseSpeed ?? 1));
+    useDosMouseSpeed(canvasRef, dosMouseSpeed, isDos);
+    const handleMouseSpeedChange = useCallback((speed: number) => updateSettings({ dosMouseSpeed: speed }), [updateSettings]);
+
     // Keyboard shortcuts
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && showShortcutsModal) {
-                setShowShortcutsModal(false);
-                resume(); // Resume when closing with Escape
-                return;
-            }
             if (keyboardSystem) return;
             if (e.key === 'F1') {
                 e.preventDefault();
@@ -409,7 +441,7 @@ const GamePlayerInner = memo(function GamePlayerInner(
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [keyboardSystem, handleToggleShortcuts, handleTogglePerformanceOverlay, handleToggleInputDisplay, handleToggleRecording, handleToggleMute, showShortcutsModal, resume]);
+    }, [keyboardSystem, handleToggleShortcuts, handleTogglePerformanceOverlay, handleToggleInputDisplay, handleToggleRecording, handleToggleMute]);
 
     return (
         <div className="koin-scope" style={{ display: 'contents' }}>
@@ -432,6 +464,12 @@ const GamePlayerInner = memo(function GamePlayerInner(
                         canvasRef={canvasRef}
                         onSelectBios={props.onSelectBios ? handleBiosSelection : undefined}
                     />
+
+                    {dosPointerLock && status === 'running' && !mouseCaptured && captureHint && (
+                        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 py-1.5 rounded-full bg-black/75 border border-white/15 text-xs text-white/90 whitespace-nowrap">
+                            {t.notifications.dosCaptureMouse}
+                        </div>
+                    )}
 
                     {/* Virtual controller only shows in fullscreen to avoid overlaying page content */}
                     {isFullscreen && (
@@ -537,12 +575,15 @@ const GamePlayerInner = memo(function GamePlayerInner(
                             onSave={handleSave}
                             onLoad={handleLoad}
                             onSpeedChange={setSpeed}
-                            onRewindStart={startRewind}
-                            onRewindStop={stopRewind}
+                            // DOS: no rewind (off for its large states), no key remapping (the keyboard goes
+                            // to the game), no cheats; a button for the on-screen keyboard instead
+                            onRewindStart={isDos ? undefined : startRewind}
+                            onRewindStop={isDos ? undefined : stopRewind}
                             onScreenshot={handleScreenshot}
                             onFullscreen={handleFullscreen}
-                            onControls={handleShowControls}
-                            onCheats={handleShowCheats}
+                            onControls={isDos ? undefined : handleShowControls}
+                            onCheats={isDos ? undefined : handleShowCheats}
+                            onKeyboard={isDos ? handleDosKeyboard : undefined}
                             onRetroAchievements={handleShowRA}
                             onExit={handleExitClick}
                             disabled={status === 'loading' || status === 'error'}
@@ -580,6 +621,7 @@ const GamePlayerInner = memo(function GamePlayerInner(
                 {/* Modals */}
                 <ShortcutsModal
                     isOpen={showShortcutsModal}
+                    dos={isDos ? { pointerLock: dosPointerLock } : undefined}
                     onClose={() => {
                         setShowShortcutsModal(false);
                         resume();
@@ -627,6 +669,8 @@ const GamePlayerInner = memo(function GamePlayerInner(
                     onSelectBios={props.onSelectBios}
 
                     settingsModalOpen={settingsModalOpen}
+                    mouseSpeed={dosMouseSpeed}
+                    onMouseSpeedChange={isDos && !isMobile ? handleMouseSpeedChange : undefined}
                     setSettingsModalOpen={setSettingsModalOpen}
                     // Props passed from wrapper
                     currentLanguage={props.currentLanguage}

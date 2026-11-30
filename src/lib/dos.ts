@@ -46,6 +46,11 @@ export interface DosOptions {
      * and while locked the browser takes Esc to release the pointer.
      */
     pointerLock?: boolean;
+    /**
+     * Mouse sensitivity to start with (1 = 100%, 0.2 to 3). Players can change it in the player's
+     * settings; their choice is remembered in this browser.
+     */
+    mouseSpeed?: number;
 }
 
 export type DosBuild = 'single' | 'threaded';
@@ -155,8 +160,9 @@ export function dosCoreOptions({ soundFontName, conf, overrides }: {
     return {
         // MIDI defaults to the frontend's MIDI driver, which a browser doesn't have
         dosbox_pure_midi: soundFontName ?? 'disabled',
-        // Gamepad L3 opens DOSBox Pure's menu, which has the on-screen keyboard
-        dosbox_pure_on_screen_keyboard: 'true',
+        // L3 (gamepad, Scroll Lock, the Keyboard button) opens DOSBox Pure's on-screen keyboard; its
+        // L/R tabs switch to the start menu and the controller mapper
+        dosbox_pure_on_screen_keyboard: 'keyboard',
         // Read `<game>.conf` next to the game: that's where koin writes launch commands and bundle configs
         ...(conf ? { dosbox_pure_conf: 'outside' } : {}),
         ...overrides,

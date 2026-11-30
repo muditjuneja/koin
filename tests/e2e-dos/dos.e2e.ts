@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { pressStart, waitFor } from '../e2e/helpers';
 import { unzip } from './zip';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -174,6 +174,32 @@ describe.skipIf(!coreAvailable)('MS-DOS', () => {
         }
     });
 
+    it('loads a save made with the js-dos 8 player (and finds it where js-dos keeps it)', async () => {
+        const jsdosSave = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/jsdos-v8.changes'));
+        const dos = await boot(baseUrl, {}, jsdosSave.toString('base64'));
+        try {
+            await typeLine(dos.page, 'copy saves\\game1.sav s.txt');
+            const { content } = await waitForSavedFile(dos.page, 'S.TXT');
+            expect(content.trim()).toBe('slot1');
+
+            // readJsDosSave finds it in the origin private file system, under js-dos's name for the bundle
+            const bundleUrl = `${baseUrl}/fixtures/game.jsdos`;
+            const size = await dos.page.evaluate(async ({ bundleUrl, bytes }) => {
+                const root = await navigator.storage.getDirectory();
+                const saves = await (await root.getDirectoryHandle('jsdos', { create: true })).getDirectoryHandle('saves', { create: true });
+                const name = `${bundleUrl.replace(/^https?:\/\//, '').replace(/[:/]/g, '_')}.changes`;
+                const writable = await (await saves.getFileHandle(name, { create: true })).createWritable();
+                await writable.write(new Uint8Array(bytes));
+                await writable.close();
+                return (window as any).__readJsDosSave(bundleUrl);
+            }, { bundleUrl, bytes: [...jsdosSave] });
+            expect(size).toBe(jsdosSave.length);
+            expect(await dos.page.evaluate((u) => (window as any).__readJsDosSave(u), `${baseUrl}/fixtures/other.jsdos`)).toBeNull();
+        } finally {
+            await dos.close();
+        }
+    });
+
     it('runs dos.launch instead of the start menu', async () => {
         const dos = await boot(baseUrl, { game: 'launch', launch: 'COPY DATA.TXT L.TXT' });
         try {
@@ -242,6 +268,99 @@ describe.skipIf(!coreAvailable)('MS-DOS', () => {
             await dos.page.keyboard.press('F1');
             await dos.page.waitForTimeout(500);
             expect(await dos.page.getByText('Keyboard Shortcuts').count()).toBe(0);
+        } finally {
+            await dos.close();
+        }
+    });
+
+    it('toolbar fits DOS: a Keyboard button for the on-screen keyboard, no rewind / key remapping / cheats', async () => {
+        const dos = await boot(baseUrl);
+        try {
+            const { page } = dos;
+            // The toolbar is rendered twice (desktop bar + mobile drawer): look at the visible one
+            const button = (title: string) => page.locator(`button[title="${title}"]:visible`);
+            expect(await button('Pause').count()).toBe(1);
+            for (const hidden of ['Rewind', 'Keys', 'Cheats']) expect(await button(hidden).count()).toBe(0);
+            // Every control is on screen (the bar wraps rather than scrolling buttons out of view at 1024px)
+            const [scrollWidth, clientWidth] = await page.evaluate(() => {
+                const bar = [...document.querySelectorAll<HTMLElement>('.overflow-x-auto')].find((e) => e.offsetParent);
+                return [bar!.scrollWidth, bar!.clientWidth];
+            });
+            expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+            const canvas = page.locator('#canvas');
+            const before = await canvas.screenshot();
+            await button('Keyboard').click();
+            await page.waitForTimeout(1500);
+            const after = await canvas.screenshot();
+            // DOSBox Pure draws its on-screen keyboard over the prompt
+            expect(after.equals(before)).toBe(false);
+        } finally {
+            await dos.close();
+        }
+    });
+
+    it('help explains the DOS controls; Escape closes the player dialogs', async () => {
+        const dos = await boot(baseUrl);
+        try {
+            const { page } = dos;
+            const button = (title: string) => page.locator(`button[title="${title}"]:visible`);
+            await button('Help').click();
+            await expect.poll(() => page.getByRole('heading', { name: 'DOS controls' }).count()).toBe(1);
+            expect(await page.getByText('On-screen keyboard', { exact: false }).count()).toBeGreaterThan(0);
+            await page.keyboard.press('Escape');
+            await expect.poll(() => page.getByRole('heading', { name: 'DOS controls' }).count()).toBe(0);
+
+            await button('Settings').click();
+            await expect.poll(() => page.getByRole('heading', { name: 'Settings' }).count()).toBe(1);
+            await page.keyboard.press('Escape');
+            await expect.poll(() => page.getByRole('heading', { name: 'Settings' }).count()).toBe(0);
+        } finally {
+            await dos.close();
+        }
+    });
+
+    it('mouse sensitivity in the player settings scales the movement the emulator reads', async () => {
+        const dos = await boot(baseUrl);
+        try {
+            const { page } = dos;
+            // What reaches the canvas's own listeners (where the frontend reads movementX)
+            await page.evaluate(() => {
+                (window as any).__moves = [] as number[];
+                document.querySelector('#canvas')!.addEventListener('mousemove', (e) => (window as any).__moves.push((e as MouseEvent).movementX));
+            });
+            const box = (await page.locator('#canvas').boundingBox())!;
+            const sweep = async () => {
+                await page.evaluate(() => { (window as any).__moves = []; });
+                await page.mouse.move(box.x + 100, box.y + 100);
+                for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + 100 + i * 10, box.y + 100);
+                const moves = (await page.evaluate(() => (window as any).__moves)) as number[];
+                return moves.slice(1).reduce((a, b) => a + b, 0); // the first move jumps from wherever the mouse was
+            };
+            expect(await sweep()).toBe(100);
+
+            await page.locator('button[title="Settings"]:visible').click();
+            await page.locator('#koin-mouse-speed').fill('2');
+            await page.keyboard.press('Escape');
+            expect(await sweep()).toBe(200);
+
+            // Remembered for the next game in this browser
+            const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('koin-player-settings') ?? '{}').dosMouseSpeed);
+            expect(stored).toBe(2);
+        } finally {
+            await dos.close();
+        }
+    });
+
+    it('dos.pointerLock: clicking the game captures the mouse; a hint shows how while it is free', async () => {
+        const dos = await boot(baseUrl, { pointerlock: '1' });
+        try {
+            const { page } = dos;
+            const hint = page.getByText('Click the game to capture the mouse');
+            // boot() clicked the game
+            await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id ?? null)).toBe('canvas');
+            expect(await hint.count()).toBe(0);
+            await page.evaluate(() => document.exitPointerLock());
+            await expect.poll(() => hint.count()).toBe(1);
         } finally {
             await dos.close();
         }

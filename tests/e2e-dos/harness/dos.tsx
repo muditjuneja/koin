@@ -1,15 +1,18 @@
 import { createRoot } from 'react-dom/client';
 import GamePlayer from '../../../src/components/GamePlayer';
 import { dispatchDosKey } from '../../../src/lib/dos';
+import { readJsDosSave } from '../../../src/lib/jsdos';
 
 // ?game=<fixture>  ?file=<fixture file name, default <game>.zip>  ?build=single|threaded
 // ?launch=<DOS command>  ?nocore=1 (leave dos.coreBaseUrl unset)  ?autostart=1 (GamePlayer autoStart)
+// ?pointerlock=1 (dos.pointerLock)
 // window.__initialSaveData (base64, set by the test before load) is passed as initialSaveData.
 const params = new URLSearchParams(location.search);
 const game = params.get('game') ?? 'prompt';
 const file = params.get('file') ?? `${game}.zip`;
 const w = window as any;
 w.__saves = [] as string[];
+w.__readJsDosSave = async (url: string) => (await readJsDosSave(url))?.size ?? null;
 /** What an on-screen touch button does on DOS (GamePlayer wires the VirtualController to this) */
 w.__touch = (button: string, type: 'keydown' | 'keyup') => dispatchDosKey(document.querySelector('canvas'), button, type);
 
@@ -35,6 +38,7 @@ function Dos() {
                     coreBaseUrl: params.has('nocore') ? undefined : `${location.origin}/cores`,
                     build: (params.get('build') as 'single' | 'threaded' | null) ?? 'auto',
                     launch: params.get('launch') ?? undefined,
+                    pointerLock: params.has('pointerlock'),
                 }}
                 initialSaveData={initialSaveData}
                 onSaveData={async (blob) => {

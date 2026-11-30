@@ -142,6 +142,7 @@ export default function GamepadMapper({
 
     return (
         <ModalShell
+            closeOnEscape={false}
             isOpen={isOpen}
             onClose={onClose}
             title={t.modals.gamepad.title}

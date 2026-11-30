@@ -129,12 +129,17 @@ export interface PlayerControlsProps {
     onSave: () => void;
     onLoad: () => void;
     onSpeedChange: (speed: SpeedMultiplier) => void;
-    onRewindStart: () => void;
-    onRewindStop: () => void;
+    /** Omit both to hide the rewind button (e.g. DOS, where rewind is off) */
+    onRewindStart?: () => void;
+    onRewindStop?: () => void;
     onScreenshot: () => void;
     onFullscreen: () => void;
-    onControls: () => void;
-    onCheats: () => void;
+    /** Omit to hide the keyboard remapping button (e.g. DOS, where the keyboard goes to the game) */
+    onControls?: () => void;
+    /** Omit to hide the cheats button */
+    onCheats?: () => void;
+    /** Shows a button that opens the emulator's on-screen keyboard (DOS) */
+    onKeyboard?: () => void;
     onRetroAchievements: () => void;
     onExit: () => void;
     disabled?: boolean;

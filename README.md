@@ -159,13 +159,19 @@ build's output (the `single/` and `threaded/` folders) and point `dos.coreBaseUr
 - **Core build**: the faster threaded build on cross-origin isolated pages (COOP/COEP headers, see
   [Requirements](#requirements)), the single-threaded build anywhere else. `dos.build` forces one.
 - **Keyboard**: goes straight to DOS, every key including F-keys and Esc. The player's F-key
-  shortcuts are off for DOS; the control bar has the same actions.
+  shortcuts are off for DOS; the control bar has the same actions. Its Keyboard button (or Scroll Lock)
+  opens DOSBox Pure's on-screen keyboard. Rewind, key remapping and cheats aren't offered on DOS, and Help
+  explains the DOS controls.
 - **Gamepad and touch**: DOSBox Pure maps the gamepad to keys, per game when it knows the game, else
   d-pad = arrows, Start = Enter, Select = Esc, X = Space, Y = Shift, B = Ctrl, A = Alt, L/R = 1/2.
-  L3 opens its menu with an on-screen keyboard. The on-screen touch buttons send the same keys.
-- **Mouse**: works as is. `dos.pointerLock` locks it to the game on click, for mouse-look games.
+  L3 opens the on-screen keyboard (its tabs lead to the start menu). The on-screen touch buttons send the same keys.
+- **Mouse**: works as is. `dos.pointerLock` captures it on click (Esc releases it; a hint says so),
+  for mouse-look games and to keep the DOS cursor with yours. Sensitivity is a slider in the player's
+  settings (remembered per browser); `dos.mouseSpeed` sets where it starts (1 = 100%).
 - **Saves**: save states work as on consoles. In-game saves arrive in `onSaveData` (one zip with every
   file the game changed) and go back in through `initialSaveData`.
+- **Coming from js-dos**: a js-dos 8 save has the same layout. `readJsDosSave(bundleUrl)` finds one in
+  the page origin's storage (where js-dos keeps them); pass it as `initialSaveData` the first time.
 - **MIDI** is off unless `dos.soundFont` provides a `.sf2`; games then use Sound Blaster/AdLib music.
 - **Core options**: `dos.coreOptions` sets any `dosbox_pure_*` option, e.g. `{ dosbox_pure_cycles: 'max' }`.
 
