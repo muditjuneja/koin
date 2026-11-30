@@ -40,6 +40,34 @@ A clean build of both variants takes about 3 minutes on 4 cores.
 
 All of these are small and self-contained, and would make sense to offer upstream.
 
+## Hosting
+
+Upload a build to an R2 bucket (needs `wrangler login`, or `CLOUDFLARE_API_TOKEN`):
+
+```sh
+BUCKET=<bucket> PREFIX=cores/dosbox-pure/v1 ./upload-r2.sh
+```
+
+Bump `PREFIX` (v2, v3, ...) for every new build: files are uploaded as immutable, so browsers keep them.
+
+Pages load the core with `fetch`, so the bucket's CORS policy has to allow `GET` from every site that
+plays DOS games, the same as for the game files. In R2 (bucket > Settings > CORS policy), for example:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://dosvalley.com", "https://www.dosvalley.com", "https://weplaydos.games", "http://localhost:8000"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["Content-Length", "Content-Range"],
+    "MaxAgeSeconds": 86400
+  }
+]
+```
+
+A page that is cross-origin isolated (COOP/COEP, which picks the threaded build) can load these CORS
+responses as is.
+
 ## Test harness
 
 ```sh
