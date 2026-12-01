@@ -30,7 +30,8 @@ jobs:
 
   e2e:
     name: Netplay co-op end-to-end
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is now 26.04, which Playwright 1.56.1 can't install Chromium on.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
