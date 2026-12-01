@@ -117,3 +117,31 @@ export async function readJsDosConf(bundle: Blob): Promise<string | null> {
     const data = await readZipFile(bundle, JSDOS_CONF);
     return data ? new TextDecoder('latin1').decode(data) : null;
 }
+
+/**
+ * Saves made with the js-dos v8 player
+ *
+ * js-dos keeps a player's progress for a bundle (after they press its Save button) in the page
+ * origin's private file system, at `jsdos/saves/<bundle URL without the scheme, ':' and '/' as '_'>.changes`.
+ * That file is a zip of the files the game changed, at their paths on C:, which is the layout
+ * DOSBox Pure's save zip has too: pass it as GamePlayer `initialSaveData` and the game finds
+ * its saves. (js-dos doesn't record deleted files, so there's nothing else to carry over.)
+ */
+export function jsdosSaveFileName(bundleUrl: string): string {
+    return `${bundleUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/[:/]/g, '_')}.changes`;
+}
+
+/**
+ * The js-dos v8 save for a bundle URL, from this origin's storage, or null when there isn't one
+ * (never played with js-dos here, or the browser has no origin private file system).
+ */
+export async function readJsDosSave(bundleUrl: string): Promise<Blob | null> {
+    try {
+        const root = await navigator.storage.getDirectory();
+        const saves = await (await root.getDirectoryHandle('jsdos')).getDirectoryHandle('saves');
+        const file = await (await saves.getFileHandle(jsdosSaveFileName(bundleUrl))).getFile();
+        return file.size > 0 ? file : null;
+    } catch {
+        return null;
+    }
+}

@@ -46,9 +46,29 @@ export interface DosOptions {
      * and while locked the browser takes Esc to release the pointer.
      */
     pointerLock?: boolean;
+    /**
+     * Mouse sensitivity to start with (1 = 100%, 0.2 to 3). Players can change it in the player's
+     * settings; their choice is remembered in this browser.
+     */
+    mouseSpeed?: number;
 }
 
 export type DosBuild = 'single' | 'threaded';
+
+/**
+ * Core exports Nostalgist calls straight from JS (for save/load state and reset) when it finds them.
+ * On DOS those run DOSBox Pure's thread handshake; called from outside RetroArch's main loop, the
+ * single build's emulation fiber (see cores/dosbox-pure) can't be resumed afterwards and the core
+ * crashes. Without the exports Nostalgist queues the same commands (EmscriptenSendCommand), and
+ * RetroArch runs them inside its main loop, like every frame.
+ */
+const DOS_DIRECT_COMMANDS = ['_cmd_save_state', '_cmd_load_state', '_cmd_reset'] as const;
+
+/** Makes save/load state and reset go through RetroArch's main loop (see DOS_DIRECT_COMMANDS) */
+export function routeDosCommandsThroughMainLoop(module: Record<string, unknown>): void {
+    if (typeof module.EmscriptenSendCommand !== 'function') return; // no queue to fall back to
+    for (const name of DOS_DIRECT_COMMANDS) delete module[name];
+}
 
 const CORE_NAME = 'dosbox_pure';
 
@@ -155,8 +175,9 @@ export function dosCoreOptions({ soundFontName, conf, overrides }: {
     return {
         // MIDI defaults to the frontend's MIDI driver, which a browser doesn't have
         dosbox_pure_midi: soundFontName ?? 'disabled',
-        // Gamepad L3 opens DOSBox Pure's menu, which has the on-screen keyboard
-        dosbox_pure_on_screen_keyboard: 'true',
+        // L3 (gamepad, Scroll Lock, the Keyboard button) opens DOSBox Pure's on-screen keyboard; its
+        // L/R tabs switch to the start menu and the controller mapper
+        dosbox_pure_on_screen_keyboard: 'keyboard',
         // Read `<game>.conf` next to the game: that's where koin writes launch commands and bundle configs
         ...(conf ? { dosbox_pure_conf: 'outside' } : {}),
         ...overrides,

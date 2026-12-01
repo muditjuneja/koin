@@ -12,6 +12,8 @@ export interface PlayerSettings {
     showPerformanceOverlay: boolean;
     showInputDisplay: boolean;
     hapticsEnabled: boolean;
+    /** DOS mouse sensitivity the player picked (1 = 100%); unset uses dos.mouseSpeed */
+    dosMouseSpeed?: number;
 }
 
 const DEFAULT_SETTINGS: PlayerSettings = {

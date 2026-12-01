@@ -66,8 +66,10 @@ function writeFixtures() {
         'README.TXT': 'koin DOS e2e fixture\r\n',
     }));
     // No DOSBOX.BAT: without a launch command DOSBox Pure shows its start menu
+    // LOOP.COM is a running program (JMP $, forever): DOSBox Pure only saves states while one runs
     writeFileSync(path.join(fixtures, 'launch.zip'), zipStore({
         'DATA.TXT': 'launched\r\n',
+        'LOOP.COM': Buffer.from([0xeb, 0xfe]),
     }));
     // A js-dos bundle laid out like the ones js-dos (and dosvalley.com) use: the config in
     // .jsdos/dosbox.conf, whose autoexec mounts the bundle and runs autorun.bat

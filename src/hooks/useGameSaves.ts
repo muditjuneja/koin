@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { UseNostalgistReturn } from './useNostalgist';
 import { useKoinTranslation } from './useKoinTranslation';
 import { GamePlayerProps, SaveSlot } from '../components/types';
+import { isDosSystem } from '../lib/dos';
 import { SaveQueue } from '../lib/save-queue';
 import { useAutoSave } from './useAutoSave';
 
@@ -18,6 +19,7 @@ export function useGameSaves({
     pause,
     resume,
     title,
+    system,
     onSaveState,
     onLoadState,
     onAutoSave,
@@ -88,6 +90,12 @@ export function useGameSaves({
 
 
     // Handlers
+    // A save that produced nothing (the core refused, e.g. DOS with no program running)
+    const saveFailed = useCallback(() => {
+        const msg = system && isDosSystem(system) ? tRef.current.notifications.dosSaveFailed : tRef.current.notifications.saveFailed;
+        showToastRef.current(msg, 'error', { title: tRef.current.overlays.toast.error });
+    }, [system]);
+
     const handleSave = useCallback(async () => {
         if (!nostalgist) return;
 
@@ -104,7 +112,7 @@ export function useGameSaves({
                 if (result) {
                     await onSaveState(0, result.blob, undefined);
                     showToastRef.current(tRef.current.notifications.saved, 'success', { title: tRef.current.overlays.toast.saved });
-                }
+                } else saveFailed();
             });
         } else {
             // Default: Download blob
@@ -119,10 +127,10 @@ export function useGameSaves({
                     a.click();
                     URL.revokeObjectURL(url);
                     showToastRef.current(tRef.current.notifications.downloaded, 'success', { title: tRef.current.overlays.toast.saved });
-                }
+                } else saveFailed();
             });
         }
-    }, [nostalgist, onGetSaveSlots, onSaveState, refreshSlots, title]);
+    }, [nostalgist, onGetSaveSlots, onSaveState, refreshSlots, title, saveFailed]);
 
     const handleLoad = useCallback(async () => {
         if (!nostalgist) return;

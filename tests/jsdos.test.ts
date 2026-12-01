@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
-import { isJsDosBundle, jsdosLoadName, jsdosToDosboxConf, readJsDosConf, readZipFile } from '../src/lib/jsdos';
+import { isJsDosBundle, jsdosLoadName, jsdosSaveFileName, jsdosToDosboxConf, readJsDosConf, readZipFile } from '../src/lib/jsdos';
 
 /** A zip with each file stored (method 0) or deflated (method 8) */
 function zip(files: Array<{ name: string; data: string; deflate?: boolean }>): Blob {
@@ -108,5 +108,20 @@ describe('jsdosToDosboxConf', () => {
         expect(conf.trimEnd().endsWith('[autoexec]\r\nCD GAME\r\nGAME.EXE')).toBe(true);
         expect(conf).not.toContain('autorun.bat');
         expect(conf).toContain('cycles=auto');
+    });
+});
+
+describe('js-dos v8 saves', () => {
+    it('are named after the bundle URL the way js-dos names them', () => {
+        // Names js-dos 8 wrote in a browser's origin private file system for these bundles
+        expect(jsdosSaveFileName('https://store.theretrosaga.com/d2e6f7d6-0bcb-40b3-9e82-1b6bf75c6bc0.jsdos'))
+            .toBe('store.theretrosaga.com_d2e6f7d6-0bcb-40b3-9e82-1b6bf75c6bc0.jsdos.changes');
+        expect(jsdosSaveFileName('http://localhost:8000/test.jsdos')).toBe('localhost_8000_test.jsdos.changes');
+    });
+
+    it('are a zip of the changed files at their C: paths (tests/fixtures/jsdos-v8.changes, saved by js-dos 8)', async () => {
+        const save = new Blob([readFileSync(path.join(__dirname, 'fixtures/jsdos-v8.changes'))]);
+        expect(new TextDecoder().decode((await readZipFile(save, 'HELLO.TXT'))!)).toBe('hello\r\n');
+        expect(new TextDecoder().decode((await readZipFile(save, 'SAVES/GAME1.SAV'))!)).toBe('slot1\r\n');
     });
 });

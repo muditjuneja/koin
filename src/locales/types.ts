@@ -14,6 +14,7 @@ export interface KoinTranslations {
         mute: string;
         unmute: string;
         volume: string;
+        keyboard: string;
         help: string;
         full: string;
         keys: string;
@@ -49,6 +50,7 @@ export interface KoinTranslations {
         selectLanguage: string;
         haptics: string;
         enableHaptics: string;
+        mouseSpeed: string;
     };
     overlay: {
         play: string;
@@ -76,6 +78,9 @@ export interface KoinTranslations {
         deletedSlot: string;
         emptySlot: string;
         noSaveFound: string;
+        saveFailed: string;
+        /** DOSBox Pure refuses states with no program running */
+        dosSaveFailed: string;
         failedSave: string;
         failedLoad: string;
         failedDelete: string;
@@ -87,6 +92,7 @@ export interface KoinTranslations {
         insertCoinTitle: string;
         controlsHintTitle: string;
         dosControlsHint: string;
+        dosCaptureMouse: string;
         coopJoinedTitle: string;
         coopPlayerJoined: string;
         coopSpectatorJoined: string;
@@ -108,6 +114,20 @@ export interface KoinTranslations {
             toggleRec: string;
             toggleMute: string;
             pressEsc: string;
+            /** Help for DOS, where the F-key shortcuts are off */
+            dos: {
+                title: string;
+                keyboardKey: string;
+                keyboard: string;
+                oskKey: string;
+                osk: string;
+                mouseKey: string;
+                mouse: string;
+                gamepadKey: string;
+                gamepad: string;
+                statesKey: string;
+                states: string;
+            };
         };
         controls: {
             title: string;

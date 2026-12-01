@@ -17,8 +17,8 @@ interface PlaybackControlsProps {
     onPauseToggle: () => void;
     onRestart: () => void;
     onSpeedChange: (speed: SpeedMultiplier) => void;
-    onRewindStart: () => void;
-    onRewindStop: () => void;
+    onRewindStart?: () => void;
+    onRewindStop?: () => void;
     volume: number;
     isMuted: boolean;
     onVolumeChange?: (volume: number) => void;
@@ -59,7 +59,7 @@ export const PlaybackControls = memo(function PlaybackControls({
     const restartBlocked = coopRestrictions?.canManualRestart === false;
 
     return (
-        <div className="flex flex-wrap items-center justify-center gap-4 w-full sm:w-auto sm:flex-nowrap sm:gap-3 flex-shrink-0">
+        <div className="flex flex-wrap items-center justify-center gap-4 w-full sm:w-auto sm:flex-nowrap sm:gap-1 xl:gap-3 flex-shrink-0">
             <ControlButton
                 onClick={onPauseToggle}
                 icon={(!isRunning || isPaused) ? Play : Pause}
@@ -82,6 +82,7 @@ export const PlaybackControls = memo(function PlaybackControls({
             {/* Speed Control */}
             <SpeedMenu speed={speed} onSpeedChange={onSpeedChange} disabled={disabled} />
 
+            {onRewindStart && (
             <PortalTooltip
                 content={t.common.playToEnableRewind}
                 show={hardcoreRestrictions?.canUseRewind !== false && !hasRewindHistory}
@@ -109,6 +110,7 @@ export const PlaybackControls = memo(function PlaybackControls({
                     message={hardcoreRestrictions?.isHardcore ? t.common.disabledInHardcore : t.common.notSupported}
                 />
             </PortalTooltip>
+            )}
 
             {/* Volume Controls */}
             <div className="w-px h-8 bg-white/10 mx-1" />

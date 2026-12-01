@@ -46,7 +46,7 @@ export const SaveLoadControls = memo(function SaveLoadControls({
     const t = useKoinTranslation();
 
     return (
-        <div className="flex flex-wrap items-center justify-center gap-4 w-full sm:w-auto sm:flex-nowrap sm:gap-3 px-3 sm:px-4 sm:border-x sm:border-white/10 flex-shrink-0">
+        <div className="flex flex-wrap items-center justify-center gap-4 w-full sm:w-auto sm:flex-nowrap sm:gap-1 xl:gap-3 px-3 sm:px-4 sm:border-x sm:border-white/10 flex-shrink-0">
             {/* Auto-save indicator - clickable to toggle, always visible when enabled */}
             {autoSaveEnabled && (
                 <div className="flex-shrink-0">
