@@ -218,16 +218,25 @@ export function useGameSession(props: UseGameSessionProps) {
     useEffect(() => {
         if (!romUrl || !system || status !== 'idle') return;
 
-        const checkAndPrepare = async () => {
+        // Waits for the canvas, then prepares. Cleanup must stop the whole chain, not just the
+        // first frame: a stale chain left running (prepare's identity changed while waiting)
+        // would prepare a second emulator alongside the new effect's.
+        let cancelled = false;
+        let rafId = 0;
+        const checkAndPrepare = () => {
+            if (cancelled) return;
             if (canvasRef.current && canvasRef.current.isConnected) {
                 prepare();
             } else {
-                requestAnimationFrame(checkAndPrepare);
+                rafId = requestAnimationFrame(checkAndPrepare);
             }
         };
 
-        const rafId = requestAnimationFrame(checkAndPrepare);
-        return () => cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(checkAndPrepare);
+        return () => {
+            cancelled = true;
+            cancelAnimationFrame(rafId);
+        };
     }, [romUrl, system, status, prepare, canvasRef]);
 
 

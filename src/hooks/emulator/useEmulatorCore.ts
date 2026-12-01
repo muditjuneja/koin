@@ -149,7 +149,7 @@ export function useEmulatorCore({
     }, [onReady]);
 
     // Prepare the emulator (load files without starting)
-    const prepare = useCallback(async () => {
+    const doPrepare = useCallback(async () => {
 
         if (!romUrl || !system) {
             console.warn('[Nostalgist] Missing romUrl or system');
@@ -467,6 +467,20 @@ export function useEmulatorCore({
             onErrorRef.current?.(toReportedError(err, errorMessage));
         }
     }, [system, romUrl, coreOverride, biosUrl, initialState, keyboardControls, gamepadBindings, coop, initialVolume, retroAchievements, romFileName, romId, shader]);
+
+    // One preparation at a time. `nostalgistRef` is only set once a preparation finishes, so a
+    // second call while one is in flight (the prepare loop firing twice, PLAY pressed while loading)
+    // would boot a second RetroArch into the page. The two share Emscripten state, and the
+    // survivor's save states then trap with "null function" (rewind, SAVE and auto-save all fail).
+    const preparingRef = useRef<Promise<void> | null>(null);
+    const prepare = useCallback((): Promise<void> => {
+        if (!preparingRef.current) {
+            preparingRef.current = doPrepare().finally(() => {
+                preparingRef.current = null;
+            });
+        }
+        return preparingRef.current;
+    }, [doPrepare]);
 
     // Start the emulator (must be called after prepare, ideally from user click)
     const start = useCallback(async () => {
