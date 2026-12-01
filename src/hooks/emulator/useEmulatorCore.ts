@@ -13,6 +13,7 @@ import { EmulatorStatus, SpeedMultiplier, RetroAchievementsConfig, CustomCoreSou
 import { getCachedRom, fetchAndCacheRom } from '../../lib/rom-cache';
 import { getSystem } from '../../lib/systems';
 import { describeRomLoadError } from '../../lib/game-player-utils';
+import type { SaveDataLink } from '../useSaveData';
 import {
     DosOptions,
     isDosSystem,
@@ -64,6 +65,8 @@ interface UseEmulatorCoreProps {
     dos?: DosOptions;
     /** In-game save data restored before boot (DOS: DOSBox Pure's save zip); read when prepared */
     initialSaveData?: Blob;
+    /** Carries in-game saves across restarts, see SaveDataLink */
+    saveDataLink?: MutableRefObject<SaveDataLink>;
     onReady?: () => void;
     onError?: (error: Error) => void;
 }
@@ -110,6 +113,7 @@ export function useEmulatorCore({
     shader,
     dos,
     initialSaveData,
+    saveDataLink,
     onReady,
     onError,
 }: UseEmulatorCoreProps): UseEmulatorCoreReturn {
@@ -131,6 +135,10 @@ export function useEmulatorCore({
     dosRef.current = dos;
     const initialSaveDataRef = useRef(initialSaveData);
     initialSaveDataRef.current = initialSaveData;
+    const saveDataLinkRef = useRef(saveDataLink);
+    saveDataLinkRef.current = saveDataLink;
+    // The save data to boot with: the newest this session (after a restart), else what the host passed
+    const bootSaveData = () => saveDataLinkRef.current?.current.latest ?? initialSaveDataRef.current;
 
     // Keep callbacks in refs so caller inline functions do not invalidate prepare, start, or screenshot callbacks
     const getCanvasElementRef = useRef(getCanvasElement);
@@ -417,6 +425,10 @@ export function useEmulatorCore({
             // Note: Custom resolvers are NOT needed when using { name, js, wasm } format
             // Nostalgist will fetch the URLs directly from the core object
 
+            // Cartridge battery save (SRAM): Nostalgist writes it where RetroArch loads it from
+            const sram = isDos ? undefined : bootSaveData();
+            if (sram) prepareOptions.sram = sram;
+
             // Handle initial state
             if (initialState) {
                 if (initialState instanceof Blob) {
@@ -448,7 +460,7 @@ export function useEmulatorCore({
             if (isDos && dosFileName) {
                 const fs = nostalgist.getEmscriptenFS();
                 const base = dosContentBaseName(dosFileName);
-                const saveData = initialSaveDataRef.current;
+                const saveData = bootSaveData();
                 if (saveData) writeDosSaveData(fs, base, new Uint8Array(await saveData.arrayBuffer()));
                 if (dosConf) writeDosConf(fs, base, dosConf);
                 else if (dosOptions.launch) writeDosLaunchConf(fs, base, dosOptions.launch);
@@ -537,6 +549,12 @@ export function useEmulatorCore({
     // Stop the emulator
     const stop = useCallback(() => {
         if (nostalgistRef.current) {
+            try {
+                // Last look at in-game saves while the emulator can still write them out
+                saveDataLinkRef.current?.current.beforeExit?.();
+            } catch (err) {
+                console.error('[Nostalgist] Save data check before exit failed:', err);
+            }
             try {
                 nostalgistRef.current.exit({ removeCanvas: false });
             } catch (err) {

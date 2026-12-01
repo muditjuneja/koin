@@ -19,6 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - js-dos bundles (`.jsdos`) play as they are: the bundle's DOSBox config and autoexec are read in the browser.
   - Browser test suite: `npm run test:e2e:dos`.
 - **`autoStart` prop**: starts the game as soon as it's ready instead of showing the PLAY screen, for pages that already had the player click a Play button of their own.
+- **Battery saves**: on every system other than DOS, `onSaveData` / `initialSaveData` hand over and restore the
+  cartridge's battery save (SRAM), or memory card 1 on the PlayStation. Checked every 2 seconds, when the page is
+  hidden and before the emulator exits. Browser test suite: `npm run test:e2e:saves`.
+- In-game saves (battery saves and DOS) made during a session survive RESET, cheats and co-op reconfiguration,
+  which boot a fresh emulator: it boots from the newest save, not the `initialSaveData` the page started with.
+
+### Fixed
+- A save state taken soon after boot could trap ("null function") and break every save after it (rewind, SAVE,
+  auto-save), in about 1 boot in 3: the prepare loop could boot two emulators into the page at once.
+  `prepare()` is now single-flight too, so pressing PLAY while loading can't do the same.
+
+### Changed
+- Save states no longer carry a thumbnail: nothing read it, and RetroArch PNG-encoded one on every rewind capture.
 
 ## [1.5.0] - 2026-09-20
 
