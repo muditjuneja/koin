@@ -45,8 +45,7 @@
         "test:e2e": "vitest run --config vitest.e2e.config.mts",
         "test:dist": "vitest run tests/exports.test.ts tests/server-safety.test.ts",
         "verify": "npm run lint && npm run typecheck && npm run build && npm test && npm run test:dist && npm run size",
-        "size": "size-limit",
-        "postinstall": "node -e \"if (require('fs').existsSync('node_modules/nostalgist')) require('child_process').execSync('npx patch-package', {stdio: 'inherit'})\""
+        "size": "size-limit"
     },
     "keywords": [
         "retro",
@@ -68,7 +67,6 @@
         "framer-motion": "^11.0.0",
         "lucide-react": "^0.300.0",
         "nostalgist": "0.21.1",
-        "patch-package": "^8.0.1",
         "tailwind-merge": "^2.0.0"
     },
     "devDependencies": {

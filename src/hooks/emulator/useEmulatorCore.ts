@@ -452,7 +452,7 @@ export function useEmulatorCore({
             if (nostalgistRef.current) {
                 console.log('[Nostalgist] Cleaning up emulator on unmount');
             }
-            stop(); // Also cleans up the autoconfig suppressor
+            stop();
         };
     }, [stop]);
 
