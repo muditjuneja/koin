@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef, RefObject } from 'react';
 import { useNostalgist } from './useNostalgist';
-import { useSaveData } from './useSaveData';
+import { useSaveData, type SaveDataLink } from './useSaveData';
 import { isDosSystem } from '../lib/dos';
 import { useKoinTranslation } from './useKoinTranslation';
 import { useGamepad } from './useGamepad';
@@ -133,6 +133,13 @@ export function useGameSession(props: UseGameSessionProps) {
 
     const getCanvasElement = useCallback(() => canvasRef.current, [canvasRef]);
 
+    // In-game saves made this session, carried across restarts (see SaveDataLink). Forgotten when
+    // the host passes different save data or another game.
+    const saveDataLink = useRef<SaveDataLink>({ latest: null, beforeExit: null });
+    useEffect(() => {
+        saveDataLink.current.latest = null;
+    }, [props.initialSaveData, romUrl]);
+
     // Emulator state
     const nostalgist = useNostalgist({
         system,
@@ -152,6 +159,7 @@ export function useGameSession(props: UseGameSessionProps) {
         shader: props.shader,
         dos: props.dos,
         initialSaveData: props.initialSaveData,
+        saveDataLink,
         onReady: () => {
             console.log('[GamePlayer] Emulator started');
             onSessionStart?.();
@@ -185,7 +193,7 @@ export function useGameSession(props: UseGameSessionProps) {
         prepare,
     } = nostalgist;
 
-    // In-game save data (DOS): hand the game's own save files to onSaveData when they change
+    // In-game save data (DOS save files, else the battery save): hand it to onSaveData when it changes
     useSaveData({
         system,
         romUrl,
@@ -194,6 +202,7 @@ export function useGameSession(props: UseGameSessionProps) {
         getNostalgistInstance: nostalgist.getNostalgistInstance,
         onSaveData: props.onSaveData,
         initialSaveData: props.initialSaveData,
+        link: saveDataLink,
     });
 
     // Session End tracking
@@ -218,16 +227,25 @@ export function useGameSession(props: UseGameSessionProps) {
     useEffect(() => {
         if (!romUrl || !system || status !== 'idle') return;
 
-        const checkAndPrepare = async () => {
+        // Waits for the canvas, then prepares. Cleanup must stop the whole chain, not just the
+        // first frame: a stale chain left running (prepare's identity changed while waiting)
+        // would prepare a second emulator alongside the new effect's.
+        let cancelled = false;
+        let rafId = 0;
+        const checkAndPrepare = () => {
+            if (cancelled) return;
             if (canvasRef.current && canvasRef.current.isConnected) {
                 prepare();
             } else {
-                requestAnimationFrame(checkAndPrepare);
+                rafId = requestAnimationFrame(checkAndPrepare);
             }
         };
 
-        const rafId = requestAnimationFrame(checkAndPrepare);
-        return () => cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(checkAndPrepare);
+        return () => {
+            cancelled = true;
+            cancelAnimationFrame(rafId);
+        };
     }, [romUrl, system, status, prepare, canvasRef]);
 
 
