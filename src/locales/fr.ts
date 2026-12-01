@@ -80,6 +80,8 @@ export const fr: KoinTranslations = {
         deletedSlot: 'Emplacement {{num}} supprimé',
         emptySlot: 'Emplacement vide',
         noSaveFound: 'Aucune sauvegarde trouvée',
+        saveFailed: 'Impossible de sauvegarder l\'état.',
+        dosSaveFailed: 'Sauvegarde impossible : DOSBox Pure ne sauvegarde que pendant qu’un jeu tourne (pas à l’invite DOS). Lancez le jeu, puis Sauver.',
         failedSave: 'Échec de la sauvegarde',
         failedLoad: 'Échec du chargement',
         failedDelete: 'Échec de la suppression',

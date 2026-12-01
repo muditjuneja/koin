@@ -80,6 +80,8 @@ export const es: KoinTranslations = {
         deletedSlot: 'Ranura {{num}} eliminada',
         emptySlot: 'Ranura vacía',
         noSaveFound: 'No se encontró partida guardada',
+        saveFailed: 'No se pudo guardar el estado.',
+        dosSaveFailed: 'No se pudo guardar: DOSBox Pure solo guarda mientras un juego está en marcha (no en el símbolo de DOS). Inicia el juego y pulsa Guardar.',
         failedSave: 'Error al guardar',
         failedLoad: 'Error al cargar',
         failedDelete: 'Error al eliminar',

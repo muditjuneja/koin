@@ -80,6 +80,8 @@ export const en: KoinTranslations = {
         deletedSlot: 'Deleted slot {{num}}',
         emptySlot: 'Empty slot',
         noSaveFound: 'No save found',
+        saveFailed: 'Couldn\'t save the game state.',
+        dosSaveFailed: 'Couldn\'t save: DOSBox Pure only saves while a game is running (not at the DOS prompt). Start the game, then press Save.',
         failedSave: 'Failed to save',
         failedLoad: 'Failed to load',
         failedDelete: 'Failed to delete',

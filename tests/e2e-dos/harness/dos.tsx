@@ -5,13 +5,14 @@ import { readJsDosSave } from '../../../src/lib/jsdos';
 
 // ?game=<fixture>  ?file=<fixture file name, default <game>.zip>  ?build=single|threaded
 // ?launch=<DOS command>  ?nocore=1 (leave dos.coreBaseUrl unset)  ?autostart=1 (GamePlayer autoStart)
-// ?pointerlock=1 (dos.pointerLock)
+// ?pointerlock=1 (dos.pointerLock)  ?states=1 (onSaveState/onLoadState keep states in window.__states)
 // window.__initialSaveData (base64, set by the test before load) is passed as initialSaveData.
 const params = new URLSearchParams(location.search);
 const game = params.get('game') ?? 'prompt';
 const file = params.get('file') ?? `${game}.zip`;
 const w = window as any;
 w.__saves = [] as string[];
+w.__states = [] as Blob[];
 w.__readJsDosSave = async (url: string) => (await readJsDosSave(url))?.size ?? null;
 /** What an on-screen touch button does on DOS (GamePlayer wires the VirtualController to this) */
 w.__touch = (button: string, type: 'keydown' | 'keyup') => dispatchDosKey(document.querySelector('canvas'), button, type);
@@ -41,6 +42,10 @@ function Dos() {
                     pointerLock: params.has('pointerlock'),
                 }}
                 initialSaveData={initialSaveData}
+                {...(params.has('states') ? {
+                    onSaveState: async (_slot: number, state: Blob) => { w.__states.push(state); },
+                    onLoadState: async () => w.__states[w.__states.length - 1] ?? null,
+                } : {})}
                 onSaveData={async (blob) => {
                     w.__saves.push(toBase64(new Uint8Array(await blob.arrayBuffer())));
                 }}

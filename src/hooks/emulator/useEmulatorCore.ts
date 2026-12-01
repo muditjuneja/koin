@@ -19,6 +19,7 @@ import {
     resolveDosBuild,
     dosCoreSource,
     dosRetroArchConfig,
+    routeDosCommandsThroughMainLoop,
     dosCoreOptions,
     dosRomFileName,
     dosContentBaseName,
@@ -442,6 +443,7 @@ export function useEmulatorCore({
             }
 
             // DOS: put the game's save zip back and write its config (bundle config or launch commands), before it boots
+            if (isDos) routeDosCommandsThroughMainLoop(nostalgist.getEmscriptenModule() as unknown as Record<string, unknown>);
             if (isDos && dosFileName) {
                 const fs = nostalgist.getEmscriptenFS();
                 const base = dosContentBaseName(dosFileName);

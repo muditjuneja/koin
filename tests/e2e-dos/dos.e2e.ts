@@ -366,6 +366,48 @@ describe.skipIf(!coreAvailable)('MS-DOS', () => {
         }
     });
 
+    for (const [build, url] of [['single', baseUrl], ['threaded', isolatedUrl]] as const) {
+        it(`save and load state while a program runs (${build} core) without crashing the core`, async () => {
+            // LOOP.COM keeps a program running: DOSBox Pure only saves states then
+            const dos = await boot(url, { game: 'launch', launch: 'LOOP.COM', states: '1' });
+            const errors: string[] = [];
+            dos.page.on('console', (m) => { if (/RuntimeError|memory access out of bounds/.test(m.text())) errors.push(m.text()); });
+            try {
+                const { page } = dos;
+                await page.locator('button[title="Save"]:visible').click();
+                await waitFor(page, () => (window as any).__states.length === 1, 'the save state', 30_000);
+                expect(await page.evaluate(() => (window as any).__states[0].size)).toBeGreaterThan(4 * 1024);
+                await page.locator('button[title="Load"]:visible').click();
+                await expect.poll(() => page.getByText('State loaded').count(), { timeout: 10_000 }).toBeGreaterThan(0);
+                // Saving again shows the emulator still runs after both
+                await page.waitForTimeout(1500);
+                await page.locator('button[title="Save"]:visible').click();
+                await waitFor(page, () => (window as any).__states.length === 2, 'a second save state', 30_000);
+                expect(errors).toEqual([]);
+            } finally {
+                await dos.close();
+            }
+        });
+    }
+
+    it('a save state refused at the DOS prompt leaves DOS running (single core)', async () => {
+        const dos = await boot(baseUrl, { states: '1' });
+        const errors: string[] = [];
+        dos.page.on('console', (m) => { if (/RuntimeError|memory access out of bounds/.test(m.text())) errors.push(m.text()); });
+        try {
+            await dos.page.locator('button[title="Save"]:visible').click();
+            await dos.page.waitForTimeout(3000);
+            const box = (await dos.page.locator('#canvas').boundingBox())!;
+            await dos.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+            await typeLine(dos.page, 'echo alive>a.txt');
+            const { content } = await waitForSavedFile(dos.page, 'A.TXT');
+            expect(content.trim()).toBe('alive');
+            expect(errors).toEqual([]);
+        } finally {
+            await dos.close();
+        }
+    });
+
     it('threaded core on a cross-origin isolated page', async () => {
         const dos = await boot(isolatedUrl);
         try {

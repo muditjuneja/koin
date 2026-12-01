@@ -78,6 +78,9 @@ export interface KoinTranslations {
         deletedSlot: string;
         emptySlot: string;
         noSaveFound: string;
+        saveFailed: string;
+        /** DOSBox Pure refuses states with no program running */
+        dosSaveFailed: string;
         failedSave: string;
         failedLoad: string;
         failedDelete: string;

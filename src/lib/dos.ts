@@ -55,6 +55,21 @@ export interface DosOptions {
 
 export type DosBuild = 'single' | 'threaded';
 
+/**
+ * Core exports Nostalgist calls straight from JS (for save/load state and reset) when it finds them.
+ * On DOS those run DOSBox Pure's thread handshake; called from outside RetroArch's main loop, the
+ * single build's emulation fiber (see cores/dosbox-pure) can't be resumed afterwards and the core
+ * crashes. Without the exports Nostalgist queues the same commands (EmscriptenSendCommand), and
+ * RetroArch runs them inside its main loop, like every frame.
+ */
+const DOS_DIRECT_COMMANDS = ['_cmd_save_state', '_cmd_load_state', '_cmd_reset'] as const;
+
+/** Makes save/load state and reset go through RetroArch's main loop (see DOS_DIRECT_COMMANDS) */
+export function routeDosCommandsThroughMainLoop(module: Record<string, unknown>): void {
+    if (typeof module.EmscriptenSendCommand !== 'function') return; // no queue to fall back to
+    for (const name of DOS_DIRECT_COMMANDS) delete module[name];
+}
+
 const CORE_NAME = 'dosbox_pure';
 
 /** True when the keyboard should go straight to the emulated machine (see SystemConfig.keyboardInput) */
