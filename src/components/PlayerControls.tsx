@@ -23,6 +23,7 @@ const PlayerControls = memo(function PlayerControls({
     onScreenshot,
     onFullscreen,
     onControls,
+    onKeyboard,
     onCheats,
     onRetroAchievements,
     onShowShortcuts,
@@ -107,6 +108,7 @@ const PlayerControls = memo(function PlayerControls({
             <SettingsControls
                 onFullscreen={onFullscreen}
                 onControls={onControls}
+                onKeyboard={onKeyboard}
                 onGamepadSettings={onGamepadSettings}
                 onSettings={onSettings}
                 onCheats={onCheats}
@@ -157,7 +159,7 @@ const PlayerControls = memo(function PlayerControls({
             {/* Only visible if NOT mobile mode */}
             {showDesktopBar && (
                 <div className="hidden sm:flex w-full bg-black/90 backdrop-blur-md border-t border-white/10 shrink-0 z-50 overflow-x-auto no-scrollbar">
-                    <div className="flex items-center min-w-max mx-auto gap-4 px-8 py-4">
+                    <div className="flex flex-wrap items-center justify-center w-full gap-2 px-3 py-3 xl:gap-4 xl:px-8 xl:py-4">
                         {controlsContent}
                     </div>
                 </div>

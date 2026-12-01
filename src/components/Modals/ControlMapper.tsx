@@ -95,6 +95,7 @@ export default function ControlMapper({
 
     return (
         <ModalShell
+            closeOnEscape={false}
             isOpen={isOpen}
             onClose={onClose}
             title={t.modals.controls.title}

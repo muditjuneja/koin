@@ -12,6 +12,7 @@
  */
 
 import { ButtonId } from '../../lib/controls/types';
+import { isDosSystem } from '../../lib/dos';
 
 export type ButtonType = ButtonId | 'menu';
 
@@ -234,6 +235,27 @@ export const DREAMCAST_LAYOUT: ControllerLayout = {
 
 // --- SYSTEM LOOKUP ---
 
+/**
+ * DOS Layout: buttons send the keys of DOSBox Pure's "Generic Keyboard" gamepad preset
+ * (see DOS_TOUCH_KEYS in lib/dos.ts), so labels name the key, not the RetroPad button.
+ * KEYS opens DOSBox Pure's menu with the on-screen keyboard.
+ */
+export const DOS_LAYOUT: ControllerLayout = {
+  console: 'DOS',
+  buttons: [
+    ...DPAD_BUTTONS,
+    { type: 'y', label: 'SHIFT', x: 74, y: 58, size: BUTTON_MEDIUM, showInPortrait: true, showInLandscape: true },
+    { type: 'x', label: 'SPACE', x: 84, y: 46, size: BUTTON_MEDIUM, showInPortrait: true, showInLandscape: true },
+    { type: 'b', label: 'CTRL', x: 84, y: 70, size: BUTTON_MEDIUM, showInPortrait: true, showInLandscape: true },
+    { type: 'a', label: 'ALT', x: 94, y: 58, size: BUTTON_MEDIUM, showInPortrait: true, showInLandscape: true },
+    { type: 'l', label: '1', x: 8, y: 20, size: BUTTON_MEDIUM, showInPortrait: true, showInLandscape: true, shape: 'rect' },
+    { type: 'r', label: '2', x: 92, y: 20, size: BUTTON_MEDIUM, showInPortrait: true, showInLandscape: true, shape: 'rect' },
+    { type: 'select', label: 'ESC', x: SELECT_X, y: START_SELECT_Y, size: BUTTON_SMALL, showInPortrait: true, showInLandscape: true, shape: 'pill' },
+    { type: 'l3', label: 'KEYS', x: 50, y: START_SELECT_Y, size: BUTTON_SMALL, showInPortrait: true, showInLandscape: true, shape: 'pill' },
+    { type: 'start', label: 'ENTER', x: START_X, y: START_SELECT_Y, size: BUTTON_SMALL, showInPortrait: true, showInLandscape: true, shape: 'pill' },
+  ],
+};
+
 export function getLayoutForSystem(system: string): ControllerLayout {
   const s = system.toUpperCase();
 
@@ -257,6 +279,7 @@ export function getLayoutForSystem(system: string): ControllerLayout {
   if (s.includes('NEOGEO_POCKET')) return TWO_BUTTON_LAYOUT;
 
   // Others
+  if (isDosSystem(system)) return DOS_LAYOUT;
   if (s === 'ARCADE') return SIX_BUTTON_LAYOUT;
   if (s === 'PC_ENGINE' || s === 'TURBOGRAFX') return TWO_BUTTON_LAYOUT;
   if (s.includes('WONDERSWAN')) return TWO_BUTTON_LAYOUT;

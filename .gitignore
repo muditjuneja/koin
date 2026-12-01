@@ -38,3 +38,6 @@ coverage/
 
 # Netplay e2e cache (downloaded cores, built harness, wrangler state)
 tests/e2e/.cache/
+
+# MS-DOS e2e cache (built harness, fixtures)
+tests/e2e-dos/.cache/

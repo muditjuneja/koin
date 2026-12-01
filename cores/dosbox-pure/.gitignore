@@ -1,0 +1,8 @@
+# build.sh checkouts/emsdk and output
+.work/
+dist/
+# test harness downloads and results
+test/node_modules/
+test/package-lock.json
+test/games/
+test/shots/

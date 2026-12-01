@@ -2,6 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Preflight is off so koin never restyles the host page; that leaves koin's own buttons with the
+ * browser's default look (grey box, outset border) on hosts without a reset of their own. Reset
+ * them inside the player only. Utilities still win: they're scoped as `.koin-scope .x` (0,2,0).
+ */
+.koin-scope button {
+  background-color: transparent;
+  background-image: none;
+  border-width: 0;
+  border-style: solid;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
 /* Custom scrollbar for retro feel */
 ::-webkit-scrollbar {
   width: 8px;

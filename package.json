@@ -43,6 +43,7 @@
         "test": "vitest run",
         "test:watch": "vitest",
         "test:e2e": "vitest run --config vitest.e2e.config.mts",
+        "test:e2e:dos": "vitest run --config vitest.dos.config.mts",
         "test:dist": "vitest run tests/exports.test.ts tests/server-safety.test.ts",
         "verify": "npm run lint && npm run typecheck && npm run build && npm test && npm run test:dist && npm run size",
         "size": "size-limit",

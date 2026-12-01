@@ -30,6 +30,10 @@ export interface SystemConfig {
     biosFileNames?: string[]; // Expected filenames for BIOS matching
     biosLocation?: 'system' | 'rom_folder'; // Where to mount the BIOS ('system' dir or alongside 'rom_folder')
     maxFileSizeMB?: number; // Max file size in MB (default: 100, CD-based: 700)
+
+    // The physical keyboard goes straight to the emulated machine (a computer, not a console):
+    // no key -> gamepad mapping, no keyboard hotkeys, and touch buttons send keys
+    keyboardInput?: boolean;
 }
 
 /**
@@ -399,5 +403,23 @@ export const SYSTEMS: SystemConfig[] = [
         color: 'group-hover:text-[#546E7A]',
         accentHex: '#546E7A', // C64 Blue-Grey
         aliases: ['C64', 'COMMODORE 64'],
+    },
+    {
+        key: 'DOS',
+        label: 'MS-DOS',
+        fullName: 'MS-DOS',
+        slug: 'dos',
+        // .zip is the usual format but belongs to Arcade, so DOS zips need the system set explicitly.
+        // .dosz is DOSBox Pure's own name for a DOS game zip.
+        extensions: ['.dosz', '.exe', '.com', '.bat'],
+        // Not on Nostalgist's CDN: a koin-built web core loaded from `dos.coreBaseUrl` (see src/lib/dos.ts)
+        core: 'dosbox_pure',
+        dbNames: ['MS-DOS', 'DOS', 'PC (MS-DOS)', 'Microsoft MS-DOS'],
+        iconName: 'DOS',
+        color: 'group-hover:text-[#607D8B]',
+        accentHex: '#607D8B', // DOS Prompt Grey
+        aliases: ['MSDOS', 'MS-DOS', 'PC DOS', 'DOSBOX'],
+        maxFileSizeMB: 700, // CD-ROM games
+        keyboardInput: true,
     },
 ];
