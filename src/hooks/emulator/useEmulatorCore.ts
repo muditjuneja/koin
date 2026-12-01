@@ -358,6 +358,9 @@ export function useEmulatorCore({
                 element: canvasElement,
                 retroarchConfig: {
                     menu_driver: 'null',
+                    // Nothing reads the state thumbnail, and RetroArch would read back and PNG-encode
+                    // the frame on every save state, including each rewind capture
+                    savestate_thumbnail_enable: false,
                     rgui_show_start_screen: false,
                     video_font_enable: false,
                     input_menu_toggle_gamepad_combo: 0,
