@@ -1,0 +1,46 @@
+{
+    "name": "psy-drop-34s",
+    "plan": {
+        "positive_global_styles": [
+            "full-on psytrance",
+            "145 bpm",
+            "driving four-on-the-floor kick",
+            "rolling offbeat bassline",
+            "squelchy acid lead",
+            "psychedelic synth effects",
+            "high energy",
+            "instrumental"
+        ],
+        "negative_global_styles": ["vocals", "singing", "slow tempo", "ambient", "lo-fi", "acoustic"],
+        "sections": [
+            {
+                "section_name": "Build",
+                "positive_local_styles": ["snare roll riser", "white noise sweep up", "filter opening", "tension"],
+                "negative_local_styles": ["full drop"],
+                "duration_ms": 4000,
+                "lines": []
+            },
+            {
+                "section_name": "Drop",
+                "positive_local_styles": ["full drop", "punchy kick", "rolling bassline", "hypnotic acid lead", "maximum energy"],
+                "negative_local_styles": ["breakdown", "silence"],
+                "duration_ms": 18000,
+                "lines": []
+            },
+            {
+                "section_name": "Break",
+                "positive_local_styles": ["kick drops out", "swirling psychedelic effects", "short riser"],
+                "negative_local_styles": ["silence"],
+                "duration_ms": 4000,
+                "lines": []
+            },
+            {
+                "section_name": "Second drop",
+                "positive_local_styles": ["full energy", "kick and bassline return", "lead layered with bass"],
+                "negative_local_styles": ["fade out"],
+                "duration_ms": 8000,
+                "lines": []
+            }
+        ]
+    }
+}

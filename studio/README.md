@@ -24,6 +24,31 @@ node studio/render.ts super-c --cta-top "PLAY IT IN YOUR BROWSER" --cta "WEPLAYR
 mkdir -p studio/.cache/fonts && curl -o studio/.cache/fonts/PressStart2P-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/pressstart2p/PressStart2P-Regular.ttf
 ```
 
+## Beat-synced edits (`beatcut.ts`)
+
+Cut a pool of footage to a music track — public-domain film (e.g. Internet
+Archive's CC0 Fleischer Superman shorts) and/or studio gameplay recordings:
+
+```bash
+python3 -m venv studio/.cache/venv && studio/.cache/venv/bin/pip install librosa soundfile
+node studio/beatcut.ts --track song.mp3 \
+    --src cartoon.mp4 \                      # film: shots via scene detection (skips titles/credits)
+    --pixel studio/out/super-c/area-1.webm \ # gameplay: windows, nearest-neighbour scaling
+    --out studio/out/beatcut/edit.mp4 [--seed 7] [--cta WEPLAYRETRO.GAMES]
+```
+
+- `beats.py` finds tempo (searched in 125–160 BPM for psytrance; pass a range
+  for other genres), fits an even grid by regression, and sets its phase from
+  the loudest low-end hit (the kick) rather than the off-beat bass. On Eleven
+  Music psytrance the grid lands within ±10 ms of the kicks.
+- Cuts: every 2 beats before the first drop, every beat when loud, 4-beat
+  slow-motion shots in breaks; zoom pulse on every kick, flash on drops and
+  bar starts, occasional hue sweep. Segments are cut to exact frame counts
+  from absolute beat times, so nothing drifts.
+- `music.ts` generates a track straight from the Eleven Music API with a
+  composition plan (`tracks/*.json`), for unattended runs. Eleven Music's
+  terms forbid artist names and song titles in prompts.
+
 ## Game profiles (`profiles/*.json`)
 
 Everything game-specific lives in a profile, assembled from published
