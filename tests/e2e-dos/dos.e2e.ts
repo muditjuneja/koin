@@ -41,19 +41,23 @@ interface DosPage {
 
 /**
  * A fake standard-mapping gamepad: RetroArch polls navigator.getGamepads() every frame.
- * window.__pad(buttonIndex, pressed) presses its buttons.
+ * window.__pad(buttonIndex, pressed) presses its buttons. Like a real browser, it's only listed once
+ * the player touches it (__connectPad): Nostalgist fires gamepadconnected at boot for pads already
+ * listed, with `new GamepadEvent`, which throws for a pad that isn't a real Gamepad.
  */
 function fakeGamepad() {
     const pressed = new Set<number>();
+    let connected = false;
     const pad = () => ({
         id: 'koin e2e pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard',
         timestamp: performance.now(), axes: [0, 0, 0, 0],
         buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.has(i), touched: pressed.has(i), value: pressed.has(i) ? 1 : 0 })),
     });
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad(), null, null, null], configurable: true });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [connected ? pad() : null, null, null, null], configurable: true });
     (window as any).__pad = (button: number, down: boolean) => (down ? pressed.add(button) : pressed.delete(button));
     // What the browser fires when a player first touches a controller (GamepadEvent won't take a fake pad)
     (window as any).__connectPad = () => {
+        connected = true;
         const event = new Event('gamepadconnected');
         Object.defineProperty(event, 'gamepad', { value: pad() });
         window.dispatchEvent(event);
