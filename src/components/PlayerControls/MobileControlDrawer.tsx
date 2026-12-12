@@ -12,6 +12,11 @@ interface MobileControlDrawerProps {
  * Mobile Control Drawer
  * FAB button at bottom-center that opens a slide-up drawer with controls
  * Only visible on mobile (hidden on sm+ screens)
+ *
+ * Both are positioned against the player root (absolute, not fixed), so on a
+ * page that embeds the player they stay on the player as the page scrolls
+ * instead of floating over the page's own content. The drawer is capped at
+ * the player's height and scrolls when its controls don't fit.
  */
 const MobileControlDrawer = memo(function MobileControlDrawer({
     children,
@@ -42,7 +47,7 @@ const MobileControlDrawer = memo(function MobileControlDrawer({
     return (
         <>
             {/* FAB (Floating Action Button) */}
-            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] player-controls-fab">
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[60] player-controls-fab">
                 <button
                     onClick={() => setIsExpanded(!isExpanded)}
                     className={`
@@ -83,7 +88,7 @@ const MobileControlDrawer = memo(function MobileControlDrawer({
             {/* Slide-up Drawer */}
             <div
                 className={`
-          fixed inset-x-0 bottom-0 z-50
+          absolute inset-x-0 bottom-0 z-50 max-h-full flex flex-col
           transform transition-all duration-300 ease-out
           player-controls-drawer
           ${isExpanded
@@ -98,12 +103,15 @@ const MobileControlDrawer = memo(function MobileControlDrawer({
                     style={{ paddingBottom: 'env(safe-area-inset-bottom, 20px)' }}
                 />
 
-                {/* Content */}
-                <div
-                    className="relative flex flex-col items-center px-4 py-6 pb-20"
-                    style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 20px) + 80px)' }}
-                >
-                    {children}
+                {/* Content (scrolls when the player is shorter than the controls; the
+                    bottom padding lets the last row scroll clear of the FAB) */}
+                <div className="relative min-h-0 overflow-y-auto overscroll-contain">
+                    <div
+                        className="flex flex-col items-center px-4 py-6 pb-20"
+                        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 20px) + 80px)' }}
+                    >
+                        {children}
+                    </div>
                 </div>
 
                 {/* Drag handle */}

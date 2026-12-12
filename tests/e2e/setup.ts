@@ -120,7 +120,7 @@ async function fetchCores() {
 async function buildPages() {
     mkdirSync(www, { recursive: true });
     await build({
-        entryPoints: { host: path.join(here, 'harness/host.tsx'), guest: path.join(here, 'harness/guest.tsx') },
+        entryPoints: { host: path.join(here, 'harness/host.tsx'), guest: path.join(here, 'harness/guest.tsx'), embed: path.join(here, 'harness/embed.tsx') },
         bundle: true,
         format: 'esm',
         outdir: www,
@@ -130,7 +130,7 @@ async function buildPages() {
         logLevel: 'warning',
         absWorkingDir: root,
     });
-    for (const page of ['host.html', 'guest.html']) copyFileSync(path.join(here, 'harness', page), path.join(www, page));
+    for (const page of ['host.html', 'guest.html', 'embed.html']) copyFileSync(path.join(here, 'harness', page), path.join(www, page));
     execFileSync(path.join(root, 'node_modules/.bin/tailwindcss'), ['-i', 'src/styles.css', '-o', path.join(www, 'styles.css')], { cwd: root, stdio: 'ignore' });
 }
 

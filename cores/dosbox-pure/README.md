@@ -29,7 +29,15 @@ VARIANTS=single ./build.sh    # one variant
 
 Pinned inputs (see the top of `build.sh`): emsdk 3.1.46 (what libretro's buildbot uses),
 RetroArch v1.22.2 (the release Nostalgist 0.21.1's own cores come from), and a dosbox-pure commit.
-A clean build of both variants takes about 3 minutes on 4 cores.
+A clean build of both variants takes about 3 minutes on 4 cores. The build stops if the pinned
+dosbox-pure commit can't be fetched; it never falls back to a newer one.
+
+When the build host can't reach a source:
+- Codeberg (dosbox-pure moved there in 2026-10): the GitHub repo still mirrors the pinned commit,
+  `DOSBOX_PURE_REPO=https://github.com/schellingb/dosbox-pure.git ./build.sh`.
+- `emcc: error: Unexpected hash` for zlib (GitHub regenerates archive tarballs) or blocked
+  `github.com/<owner>/<repo>/archive` downloads: `SEED_ZLIB_PORT=1 ./build.sh` seeds emscripten's
+  zlib port from the zlib release tarball.
 
 `patches/dosbox-pure-emscripten.patch` contains every change to dosbox-pure:
 - `Makefile`: `platform=emscripten` target producing a static archive (`-pthread` only with `HAVE_THREADS=1`).

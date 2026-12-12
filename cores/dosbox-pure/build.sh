@@ -29,23 +29,33 @@ EXTRA_CPUFLAGS="${EXTRA_CPUFLAGS:-}"
 EMSDK_VERSION="3.1.46"
 RETROARCH_REPO="https://github.com/libretro/RetroArch.git"
 RETROARCH_REF="v1.22.2"
-DOSBOX_PURE_REPO="https://codeberg.org/schelling/dosbox-pure.git" # moved from GitHub in 2026-10
+# Moved from GitHub to Codeberg in 2026-10; the GitHub repo still mirrors the pinned commit
+# (DOSBOX_PURE_REPO=https://github.com/schellingb/dosbox-pure.git when Codeberg is unreachable)
+DOSBOX_PURE_REPO="${DOSBOX_PURE_REPO:-https://codeberg.org/schelling/dosbox-pure.git}"
 DOSBOX_PURE_REF="9cccfa21cb117edf94fbcd1a26b2dee8b12db598"
 
 log() { printf '\n==> %s\n' "$*"; }
 
-# Shallow-clone $1 into $2 and check out $3 (a tag, branch or commit)
+# Shallow-clone $1 into $2 and check out $3 (a tag, branch or commit). Fails rather than
+# building anything other than $3.
 checkout() {
     local repo="$1" dir="$2" ref="$3"
     if [ ! -d "$dir/.git" ]; then
         git init -q "$dir"
         git -C "$dir" remote add origin "$repo"
+    else
+        git -C "$dir" remote set-url origin "$repo"
     fi
-    if ! git -C "$dir" fetch -q --depth 1 origin "$ref" 2>/dev/null; then
-        # Some hosts refuse fetching an arbitrary commit by hash; fall back to history
-        git -C "$dir" fetch -q --depth 200 origin
+    if git -C "$dir" fetch -q --depth 1 origin "$ref" 2>/dev/null; then
+        git -C "$dir" checkout -q --force FETCH_HEAD
+    else
+        # Some hosts refuse fetching an arbitrary commit by hash; fall back to recent history
+        git -C "$dir" fetch -q --depth 200 origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+        if ! git -C "$dir" checkout -q --force "$ref" 2>/dev/null; then
+            echo "error: $ref not found in $repo" >&2
+            exit 1
+        fi
     fi
-    git -C "$dir" checkout -q --force "$ref" 2>/dev/null || git -C "$dir" checkout -q --force FETCH_HEAD
     git -C "$dir" clean -qfdx
 }
 
