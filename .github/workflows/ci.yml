@@ -116,3 +116,31 @@ jobs:
           name: dosbox-pure-core
           path: cores/dosbox-pure/dist
           retention-days: 14
+
+  e2e-saves:
+    name: Battery saves end-to-end (fceumm)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Cache the fceumm core
+        uses: actions/cache@v4
+        with:
+          path: tests/e2e-saves/.cache/cores
+          key: e2e-saves-cores-v1.22.2
+
+      - name: Run battery save end-to-end suite
+        run: npm run test:e2e:saves

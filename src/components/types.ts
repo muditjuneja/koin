@@ -62,12 +62,17 @@ export interface GamePlayerProps {
     onDeleteSaveState?: (slot: number) => Promise<void>;
     initialSaveState?: Blob;
     /**
-     * In-game save data: files the game writes itself (as opposed to save states).
-     * Currently DOS only: DOSBox Pure keeps every change a game makes to its files in one zip.
-     * Pass the last one back here and it's restored before the game boots.
+     * In-game save data: what the game keeps when the player saves from its own menu (as opposed
+     * to save states). Pass the last one back here and it's restored before the game boots.
+     * - DOS: one zip with every file the game changed (DOSBox Pure's save zip).
+     * - Other systems: the cartridge's battery save (SRAM, RetroArch's `.srm`), or memory card 1 on
+     *   the PlayStation.
      */
     initialSaveData?: Blob;
-    /** Called with the full save data (see `initialSaveData`) whenever the game changes it. */
+    /**
+     * Called with the full save data (see `initialSaveData`) whenever the game changes it, and once
+     * more when the player leaves or the emulator restarts. Never called for games without one.
+     */
     onSaveData?: (data: Blob) => void | Promise<void>;
     /** MS-DOS settings (core location, launch command, SoundFont). `dos.coreBaseUrl` is required for DOS. */
     dos?: DosOptions;

@@ -41,3 +41,6 @@ tests/e2e/.cache/
 
 # MS-DOS e2e cache (built harness, fixtures)
 tests/e2e-dos/.cache/
+
+# In-game save data e2e cache (downloaded core, built harness, fixtures)
+tests/e2e-saves/.cache/
