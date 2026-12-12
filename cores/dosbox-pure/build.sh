@@ -82,6 +82,16 @@ fi
 
 log "sources"
 checkout "$RETROARCH_REPO" "$WORK/retroarch" "$RETROARCH_REF"
+# RetroArch asks for a screen wake lock without handling a refusal (a hidden page, a headless
+# browser, an iframe without the permission), so the page gets an unhandled promise rejection
+# ("Wake Lock permission request denied"). Handle it: the emulator runs the same either way.
+node -e '
+    const fs = require("fs"), file = process.argv[1];
+    const js = fs.readFileSync(file, "utf8");
+    const call = "RPE.sentinelPromise = navigator.wakeLock.request(\"screen\");";
+    if (js.split(call).length !== 2) { console.error("build.sh: RetroArch wake lock call not found once in " + file); process.exit(1); }
+    fs.writeFileSync(file, js.replace(call, call + "\n            RPE.sentinelPromise.catch(function () { RPE.sentinelPromise = null; });"));
+' "$WORK/retroarch/emscripten/library_platform_emscripten.js"
 checkout "$DOSBOX_PURE_REPO" "$WORK/dosbox-pure" "$DOSBOX_PURE_REF"
 git -C "$WORK/dosbox-pure" apply "$HERE/patches/dosbox-pure-emscripten.patch"
 
