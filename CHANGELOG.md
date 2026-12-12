@@ -5,6 +5,21 @@ All notable changes to `koin.js` (`koin-deck-player`) will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **MS-DOS** (`system="DOS"`) on DOSBox Pure, built for the web by `cores/dosbox-pure` and loaded from the new
+  `dos.coreBaseUrl` prop: the threaded build on cross-origin isolated pages, the single-threaded build elsewhere.
+  - The keyboard goes straight to DOS; F-key player shortcuts are off for DOS.
+  - In-game saves: new `onSaveData` / `initialSaveData` props hand over and restore the game's own save files
+    (DOSBox Pure's save zip).
+  - `dos.launch` runs DOS commands at boot instead of DOSBox Pure's start menu; `dos.soundFont` enables MIDI music;
+    `dos.pointerLock` locks the mouse; `dos.coreOptions` sets DOSBox Pure options.
+  - Gamepads use DOSBox Pure's key mapping; on-screen touch buttons send the same keys.
+  - js-dos bundles (`.jsdos`) play as they are: the bundle's DOSBox config and autoexec are read in the browser.
+  - Browser test suite: `npm run test:e2e:dos`.
+- **`autoStart` prop**: starts the game as soon as it's ready instead of showing the PLAY screen, for pages that already had the player click a Play button of their own.
+
 ## [1.5.0] - 2026-09-20
 
 ### Added

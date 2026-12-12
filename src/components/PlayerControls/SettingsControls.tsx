@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Maximize, Gamepad2, Joystick, Code, Power, HelpCircle, Settings } from 'lucide-react';
+import { Maximize, Gamepad2, Joystick, Code, Power, HelpCircle, Settings, Keyboard } from 'lucide-react';
 import { ControlButton } from './ControlButton';
 import ShaderDropdown from './ShaderDropdown';
 import RAButton from '../RASidebar/RAButton';
@@ -10,10 +10,11 @@ import { RAHardcodeRestrictions } from '../types';
 
 interface SettingsControlsProps {
     onFullscreen: () => void;
-    onControls: () => void;
+    onControls?: () => void;
+    onKeyboard?: () => void;
     onGamepadSettings?: () => void;
     onSettings?: () => void;
-    onCheats: () => void;
+    onCheats?: () => void;
     onRetroAchievements: () => void;
     onShowShortcuts?: () => void;
     onExit: () => void;
@@ -39,6 +40,7 @@ interface SettingsControlsProps {
 export const SettingsControls = memo(function SettingsControls({
     onFullscreen,
     onControls,
+    onKeyboard,
     onGamepadSettings,
     onSettings,
     onCheats,
@@ -74,7 +76,7 @@ export const SettingsControls = memo(function SettingsControls({
         .replace('{{plural}}', gamepadCount > 1 ? 's' : '');
 
     return (
-        <div className="flex flex-wrap items-center justify-center gap-4 w-full sm:w-auto sm:flex-nowrap sm:gap-3 flex-shrink-0">
+        <div className="flex flex-wrap items-center justify-center gap-4 w-full sm:w-auto sm:flex-nowrap sm:gap-1 xl:gap-3 flex-shrink-0">
             {/* Shader Selector */}
             <div className="relative group">
                 <ShaderDropdown
@@ -97,17 +99,24 @@ export const SettingsControls = memo(function SettingsControls({
                 <ControlButton onClick={onFullscreen} icon={Maximize} label={t.controls.full} disabled={disabled} className="hidden sm:flex" systemColor={systemColor} />
             )}
 
+            {/* On-screen keyboard (DOS) */}
+            {onKeyboard && (
+                <ControlButton onClick={onKeyboard} icon={Keyboard} label={t.controls.keyboard} disabled={disabled} systemColor={systemColor} />
+            )}
+
             {/* Controls/Keys button */}
-            <div className="relative group">
-                <ControlButton
-                    onClick={controlsBlocked ? undefined : onControls}
-                    icon={Gamepad2}
-                    label={t.controls.keys}
-                    disabled={disabled || controlsBlocked}
-                    systemColor={systemColor}
-                />
-                <HardcoreTooltip show={controlsBlocked} message={t.common.disabledDuringCoop} />
-            </div>
+            {onControls && (
+                <div className="relative group">
+                    <ControlButton
+                        onClick={controlsBlocked ? undefined : onControls}
+                        icon={Gamepad2}
+                        label={t.controls.keys}
+                        disabled={disabled || controlsBlocked}
+                        systemColor={systemColor}
+                    />
+                    <HardcoreTooltip show={controlsBlocked} message={t.common.disabledDuringCoop} />
+                </div>
+            )}
 
             {/* Gamepad indicator - shows connected controllers OR hint to press button */}
             {gamepadCount > 0 ? (
@@ -154,6 +163,7 @@ export const SettingsControls = memo(function SettingsControls({
                 </button>
             )}
 
+            {onCheats && (
             <div className="relative group">
                 <ControlButton
                     onClick={hardcoreRestrictions?.canUseCheats === false ? undefined : onCheats}
@@ -167,6 +177,7 @@ export const SettingsControls = memo(function SettingsControls({
                     message={hardcoreRestrictions?.isHardcore ? t.common.disabledInHardcore : t.common.notSupported}
                 />
             </div>
+            )}
             <RAButton
                 onClick={onRetroAchievements}
                 disabled={disabled}

@@ -1,0 +1,107 @@
+diff --git a/Makefile b/Makefile
+index 5e10063..fdad7aa 100644
+--- a/Makefile
++++ b/Makefile
+@@ -164,6 +164,15 @@ else ifneq ($(findstring Haiku,$(shell uname -s)),)
+   else
+     CXX   ?= g++
+   endif
++else ifeq ($(platform),emscripten)
++  # Static archive linked into RetroArch's Makefile.emscripten as libretro_emscripten.a
++  OUTNAME := dosbox_pure_libretro_emscripten.a
++  CXX     := em++
++  AR      := emar
++  STATIC_LINKING := 1
++  ifeq ($(HAVE_THREADS),1)
++    COMMONFLAGS += -pthread
++  endif
+ else
+   OUTNAME := dosbox_pure_libretro.so
+   CXX     ?= g++
+diff --git a/dosbox_pure_libretro.cpp b/dosbox_pure_libretro.cpp
+index ea24d45..1f26748 100644
+--- a/dosbox_pure_libretro.cpp
++++ b/dosbox_pure_libretro.cpp
+@@ -271,6 +271,9 @@ void retro_notify(int duration, retro_log_level lvl, char const* format,...)
+ 	retro_message_ext msg;
+ 	va_list ap; va_start(ap, format); setup_retro_notify(msg, duration, lvl, format, ap); va_end(ap);
+ 	if (!environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE_EXT, &msg) && msg.type == RETRO_MESSAGE_TYPE_NOTIFICATION) log_cb(RETRO_LOG_ERROR, "%s", msg.msg);
++	#ifdef DBP_LOG_NOTIFY // also log notifications (e.g. performance statistics) for frontends without an OSD
++	else log_cb(RETRO_LOG_INFO, "[NOTIFY] %s\n", msg.msg);
++	#endif
+ }
+ 
+ static retro_message_ext* dbp_message_queue;
+diff --git a/include/dbp_threads.h b/include/dbp_threads.h
+index b76b705..a1cd4d4 100644
+--- a/include/dbp_threads.h
++++ b/include/dbp_threads.h
+@@ -11,6 +11,53 @@ struct Semaphore { __inline Semaphore() : h(CreateSemaphoreA(0,0,1,0)) {} __inli
+ #ifdef DBP_STANDALONE
+ struct SpinLock { __inline SpinLock() : f(0) {} __inline void Lock() { while (_InterlockedCompareExchange8(&f, 1, 0)) retro_sleep(0); } __inline void Unlock() { _ReadWriteBarrier(); f = false; } private:volatile char f;SpinLock(const SpinLock&);SpinLock& operator=(const SpinLock&);};
+ #endif
++#elif defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++// Single-threaded web build (no pthreads, so no SharedArrayBuffer/cross-origin isolation needed).
++// The emulation thread only ever runs in lockstep with the frontend (one side always waits on a
++// semaphore while the other runs), so it is run as an Asyncify fiber instead of a real thread and
++// Semaphore::Wait swaps to the other fiber. Requires linking with -s ASYNCIFY=1.
++#include <emscripten/fiber.h>
++#include <stdlib.h>
++#define THREAD_CC
++struct DBP_Fiber
++{
++	typedef void* (*FUNC_t)(void*);
++	static DBP_Fiber& Get() { static DBP_Fiber f; return f; }
++	void Start(FUNC_t f, void* p)
++	{
++		DBP_ASSERT(!thread_alive); // only the main emulation thread is started on this platform
++		if (!main_initialized) { emscripten_fiber_init_from_current_context(&main_fiber, main_astack, sizeof(main_astack)); main_initialized = true; }
++		if (!thread_cstack) { thread_cstack = malloc(DBP_STACK_SIZE); thread_astack = malloc(DBP_FIBER_ASYNCIFY_STACK); }
++		func = f; arg = p; thread_alive = true;
++		emscripten_fiber_init(&thread_fiber, Entry, this, thread_cstack, DBP_STACK_SIZE, thread_astack, DBP_FIBER_ASYNCIFY_STACK);
++	}
++	// Called when one side has to wait for the other: hand execution to the other fiber
++	void Yield()
++	{
++		if (in_thread) { in_thread = false; emscripten_fiber_swap(&thread_fiber, &main_fiber); }
++		else if (thread_alive) { in_thread = true; emscripten_fiber_swap(&main_fiber, &thread_fiber); }
++		else { DBP_ASSERT(false); } // main thread waiting on a semaphore with no thread to post it
++	}
++	private:
++	enum { DBP_FIBER_ASYNCIFY_STACK = 1024*1024 };
++	static void Entry(void* self)
++	{
++		DBP_Fiber& f = *(DBP_Fiber*)self;
++		f.func(f.arg);
++		// A fiber entry function must never return, switch back to main for good
++		f.thread_alive = false;
++		f.in_thread = false;
++		emscripten_fiber_swap(&f.thread_fiber, &f.main_fiber);
++	}
++	emscripten_fiber_t main_fiber, thread_fiber;
++	char main_astack[64*1024];
++	void *thread_cstack = NULL, *thread_astack = NULL, *arg = NULL;
++	FUNC_t func = NULL;
++	bool main_initialized = false, thread_alive = false, in_thread = false;
++};
++struct Thread { typedef void* RET_t; typedef RET_t (THREAD_CC *FUNC_t)(void*); static void StartDetached(FUNC_t f, void* p = NULL) { DBP_Fiber::Get().Start(f, p); } };
++struct Mutex { __inline Mutex() {} __inline void Lock() {} __inline void Unlock() {} private:Mutex(const Mutex&);Mutex& operator=(const Mutex&);};
++struct Semaphore { __inline Semaphore() : v(0) {} __inline void Post() { v = 1; } __inline void Wait() { while (!v) DBP_Fiber::Get().Yield(); v = 0; } private:int v;Semaphore(const Semaphore&);Semaphore& operator=(const Semaphore&);};
+ #else
+ #if defined(WIIU)
+ #include "../libretro-common/rthreads/wiiu_pthread.h"
+diff --git a/libretro-common/features/features_cpu.inl b/libretro-common/features/features_cpu.inl
+index b5b0db2..f41fb2b 100644
+--- a/libretro-common/features/features_cpu.inl
++++ b/libretro-common/features/features_cpu.inl
+@@ -239,7 +239,9 @@ static void dbp_arm_enable_runfast_mode(void)
+ 
+ unsigned dbp_cpu_features_get_core_amount(void)
+ {
+-#if defined(_WIN32) && !defined(_XBOX)
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++   return 1; /* Single-threaded web build, no worker threads available */
++#elif defined(_WIN32) && !defined(_XBOX)
+    /* Win32 */
+    SYSTEM_INFO sysinfo;
+ #if defined(__WINRT__) || defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_PHONE_APP

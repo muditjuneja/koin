@@ -58,9 +58,10 @@ const VirtualButton = React.memo(function VirtualButton({
   const displayX = customPosition ? customPosition.x : config.x;
   const displayY = customPosition ? customPosition.y : config.y;
 
+  // Translate the generic START/SELECT labels; keep a layout's own name for the button (COIN, ESC, ENTER)
   let label = config.label;
-  if (config.type === 'start') label = t.controls.startBtn;
-  if (config.type === 'select') label = t.controls.selectBtn;
+  if (config.type === 'start' && config.label === 'START') label = t.controls.startBtn;
+  if (config.type === 'select' && config.label === 'SELECT') label = t.controls.selectBtn;
 
   // Setup touch handlers
   const {

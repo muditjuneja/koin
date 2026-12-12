@@ -1,5 +1,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef, RefObject } from 'react';
 import { useNostalgist } from './useNostalgist';
+import { useSaveData } from './useSaveData';
+import { isDosSystem } from '../lib/dos';
 import { useKoinTranslation } from './useKoinTranslation';
 import { useGamepad } from './useGamepad';
 import { useVolume } from './useVolume';
@@ -148,13 +150,18 @@ export function useGameSession(props: UseGameSessionProps) {
         onGainNodeReady: () => audioListenersRef.current.forEach((listener) => listener()),
         retroAchievements: resolvedRetroAchievementsConfig,
         shader: props.shader,
+        dos: props.dos,
+        initialSaveData: props.initialSaveData,
         onReady: () => {
             console.log('[GamePlayer] Emulator started');
             onSessionStart?.();
             onReady?.();
 
             // Which key starts / inserts a coin / resets varies by system: say so once
-            const hint = controlsHintShownRef.current ? null : getControlsHint(system, controlsRef.current);
+            const hint = controlsHintShownRef.current ? null
+                // DOS doesn't use the key mapping: say where the keyboard and on-screen keyboard are instead
+                : isDosSystem(system) ? { coin: false, message: t.notifications.dosControlsHint }
+                : getControlsHint(system, controlsRef.current);
             if (hint) {
                 controlsHintShownRef.current = true;
                 setTimeout(() => {
@@ -177,6 +184,17 @@ export function useGameSession(props: UseGameSessionProps) {
         toggleMute: toggleMuteInHook,
         prepare,
     } = nostalgist;
+
+    // In-game save data (DOS): hand the game's own save files to onSaveData when they change
+    useSaveData({
+        system,
+        romUrl,
+        romFileName,
+        status,
+        getNostalgistInstance: nostalgist.getNostalgistInstance,
+        onSaveData: props.onSaveData,
+        initialSaveData: props.initialSaveData,
+    });
 
     // Session End tracking
     useEffect(() => {

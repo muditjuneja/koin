@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 interface ModalShellProps {
     /** Whether the modal is open */
@@ -24,6 +24,8 @@ interface ModalShellProps {
     systemColor?: string;
     /** Whether clicking backdrop should close (default: true, set false when in listening mode) */
     closeOnBackdrop?: boolean;
+    /** Whether Escape closes the modal (default: true; the mappers handle Escape themselves) */
+    closeOnEscape?: boolean;
 }
 
 const MAX_WIDTH_CLASSES = {
@@ -47,7 +49,25 @@ export default function ModalShell({
     maxWidth = 'lg',
     systemColor,
     closeOnBackdrop = true,
+    closeOnEscape = true,
 }: ModalShellProps) {
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
+
+    // Escape closes the modal. Captured on window and stopped there, so the key doesn't also
+    // reach the emulator (on DOS, Escape is a game key).
+    useEffect(() => {
+        if (!isOpen || !closeOnEscape) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopPropagation();
+            onCloseRef.current();
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+    }, [isOpen, closeOnEscape]);
+
     if (!isOpen) return null;
 
     const handleBackdropClick = () => {

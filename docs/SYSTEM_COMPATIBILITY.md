@@ -136,7 +136,7 @@ GamePlayer ← biosUrl={undefined} ← BIOS NOT PASSED TO EMULATOR
 | **WonderSwan Color** | `mednafen_wswan` | ❌ Not needed | ✅ Working | |
 | **Arcade (FBNeo)** | `fbneo` | ⚠️ Varies | ✅ Working | Switched to FBNeo for better compatibility |
 | **C64** | `vice_x64` | ❌ Not needed | 🔧 Untested | Keyboard input may be needed |
-| **DOS** | `dosbox_pure` | ❌ Not needed | 🔧 Untested | ZIP format strongly recommended |
+| **DOS** | `dosbox_pure` | ❌ Not needed | ✅ Working | Self-hosted core (`cores/dosbox-pure`, `dos.coreBaseUrl`); covered by `npm run test:e2e:dos` |
 
 ---
 

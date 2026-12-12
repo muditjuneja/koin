@@ -1,4 +1,5 @@
 import { Volume2, VolumeX, Volume1 } from 'lucide-react';
+import { useKoinTranslation } from '../../hooks/useKoinTranslation';
 
 interface VolumeControlProps {
     volume: number; // 0-100
@@ -17,6 +18,7 @@ export default function VolumeControl({
     disabled = false,
     systemColor = '#00FF41',
 }: VolumeControlProps) {
+    const t = useKoinTranslation();
     // Choose icon based on volume level
     const VolumeIcon = isMuted || volume === 0
         ? VolumeX
@@ -62,6 +64,7 @@ export default function VolumeControl({
                     type="range"
                     min="0"
                     max="100"
+                    aria-label={t.controls.volume}
                     value={displayVolume}
                     onChange={(e) => {
                         const newVolume = parseInt(e.target.value);

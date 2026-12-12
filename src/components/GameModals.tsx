@@ -50,6 +50,8 @@ interface GameModalsProps {
 
     // Settings Modal
     settingsModalOpen: boolean;
+    mouseSpeed?: number;
+    onMouseSpeedChange?: (speed: number) => void;
     setSettingsModalOpen: (open: boolean) => void;
     currentLanguage: string;
     onLanguageChange: (lang: 'en' | 'es' | 'fr') => void;
@@ -97,6 +99,8 @@ export default function GameModals({
     onSelectBios,
 
     settingsModalOpen,
+    mouseSpeed,
+    onMouseSpeedChange,
     setSettingsModalOpen,
     currentLanguage,
     onLanguageChange,
@@ -182,6 +186,8 @@ export default function GameModals({
                 systemColor={systemColor}
                 hapticsEnabled={hapticsEnabled}
                 onToggleHaptics={onToggleHaptics}
+                mouseSpeed={mouseSpeed}
+                onMouseSpeedChange={onMouseSpeedChange}
             />
         </>
     );

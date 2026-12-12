@@ -12,6 +12,7 @@ import { useEmulatorInput } from './emulator/useEmulatorInput';
 import { useEmulatorSaves } from './emulator/useEmulatorSaves';
 import { useEmulatorCheats } from './emulator/useEmulatorCheats';
 import { EmulatorStatus, SpeedMultiplier, RetroAchievementsConfig, CustomCoreSource } from './emulator/types';
+import type { DosOptions } from '../lib/dos';
 
 // Re-export types
 export type { EmulatorStatus, SpeedMultiplier, RetroAchievementsConfig, CustomCoreSource };
@@ -39,6 +40,8 @@ interface UseNostalgistOptions {
     shader?: string; // CRT shader preset (e.g., 'crt/crt-lottes')
     romId?: string;
     activeCheats?: { code: string; desc?: string }[]; // Cheats to apply at launch
+    dos?: DosOptions; // MS-DOS settings (core location, launch command, SoundFont)
+    initialSaveData?: Blob; // In-game save data restored before boot (DOS: DOSBox Pure's save zip)
 }
 
 export interface UseNostalgistReturn {
@@ -117,6 +120,8 @@ export const useNostalgist = ({
     romFileName,
     shader,
     romId,
+    dos,
+    initialSaveData,
 }: UseNostalgistOptions): UseNostalgistReturn => {
 
 
@@ -163,6 +168,8 @@ export const useNostalgist = ({
         initialVolume,
         romFileName,
         shader,
+        dos,
+        initialSaveData,
         onReady,
         onError,
     });

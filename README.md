@@ -128,6 +128,53 @@ import { GamePlayer } from 'koin.js';
 />
 ```
 
+## MS-DOS
+
+DOS runs on [DOSBox Pure](https://codeberg.org/schelling/dosbox-pure), built for the web by
+[`cores/dosbox-pure`](cores/dosbox-pure). No public CDN carries a web build of it, so host that
+build's output (the `single/` and `threaded/` folders) and point `dos.coreBaseUrl` at it.
+
+```tsx
+<GamePlayer
+  romUrl="/games/keen4.zip"
+  romFileName="keen4.zip"
+  system="DOS"
+  title="Commander Keen 4"
+  dos={{
+    coreBaseUrl: 'https://cdn.example.com/dosbox-pure', // folder with single/ and threaded/
+    launch: 'KEEN4E.EXE',                               // optional: skip DOSBox Pure's start menu
+    soundFont: 'https://cdn.example.com/gm.sf2',        // optional: General MIDI music
+  }}
+  // DOS games save by writing files; keep them like any other save
+  initialSaveData={savedZip}
+  onSaveData={(zip) => fetch('/api/dos-saves/keen4', { method: 'PUT', body: zip })}
+/>
+```
+
+- **Games**: a `.zip` (or `.dosz`) of the game's folder, which becomes drive C:. `.exe`/`.com`/`.bat`
+  files and CD images work too. `.zip` also means Arcade, so pass `system="DOS"` explicitly.
+- **js-dos bundles**: `.jsdos` files play as they are (`romFileName` ending in `.jsdos`). koin reads the
+  bundle's `.jsdos/dosbox.conf`, keeps its DOSBox settings and the autoexec that starts the game, and drops
+  the js-dos-only parts. `dos.launch`, if given, replaces that autoexec.
+- **Core build**: the faster threaded build on cross-origin isolated pages (COOP/COEP headers, see
+  [Requirements](#requirements)), the single-threaded build anywhere else. `dos.build` forces one.
+- **Keyboard**: goes straight to DOS, every key including F-keys and Esc. The player's F-key
+  shortcuts are off for DOS; the control bar has the same actions. Its Keyboard button (or Scroll Lock)
+  opens DOSBox Pure's on-screen keyboard. Rewind, key remapping and cheats aren't offered on DOS, and Help
+  explains the DOS controls.
+- **Gamepad and touch**: DOSBox Pure maps the gamepad to keys, per game when it knows the game, else
+  d-pad = arrows, Start = Enter, Select = Esc, X = Space, Y = Shift, B = Ctrl, A = Alt, L/R = 1/2.
+  L3 opens the on-screen keyboard (its tabs lead to the start menu). The on-screen touch buttons send the same keys.
+- **Mouse**: works as is. `dos.pointerLock` captures it on click (Esc releases it; a hint says so),
+  for mouse-look games and to keep the DOS cursor with yours. Sensitivity is a slider in the player's
+  settings (remembered per browser); `dos.mouseSpeed` sets where it starts (1 = 100%).
+- **Saves**: save states work as on consoles. In-game saves arrive in `onSaveData` (one zip with every
+  file the game changed) and go back in through `initialSaveData`.
+- **Coming from js-dos**: a js-dos 8 save has the same layout. `readJsDosSave(bundleUrl)` finds one in
+  the page origin's storage (where js-dos keeps them); pass it as `initialSaveData` the first time.
+- **MIDI** is off unless `dos.soundFont` provides a `.sf2`; games then use Sound Blaster/AdLib music.
+- **Core options**: `dos.coreOptions` sets any `dosbox_pure_*` option, e.g. `{ dosbox_pure_cycles: 'max' }`.
+
 ## Internationalization
 
 ```tsx
@@ -187,6 +234,7 @@ import { en } from 'koin.js';
 | Virtual Boy | `VIRTUAL_BOY` | mednafen_vb | Nostalgist |
 | Neo Geo Pocket / Color | `NEOGEO_POCKET`, `NEOGEO_POCKET_COLOR` | mednafen_ngp | Nostalgist |
 | Commodore 64 | `C64` | vice_x64 | Nostalgist |
+| MS-DOS | `DOS` | dosbox_pure | Self-hosted ([see below](#ms-dos)) |
 
 > **Note:** Systems marked **BinBashBanana** use cores from [BinBashBanana/webretro](https://github.com/BinBashBanana/webretro) via jsDelivr. Dreamcast and PSP are currently unavailable due to lack of compatible WASM cores.
 
