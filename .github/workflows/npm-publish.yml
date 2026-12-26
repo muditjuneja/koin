@@ -29,9 +29,6 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           cache: 'npm'
 
-      - name: Update npm for trusted publishing
-        run: npm install -g npm@^11.5.1
-
       - name: Get package info
         id: package
         run: |
@@ -68,6 +65,12 @@ jobs:
       - name: Verify and build library
         if: steps.compare.outputs.should_publish == 'true'
         run: npm run verify
+
+      # After npm ci: npm 11's ci refuses this lock file (made with npm 10), which leaves out other platforms'
+      # optional binaries (lightningcss, rolldown). Only the publish needs npm 11.
+      - name: Update npm for trusted publishing
+        if: steps.compare.outputs.should_publish == 'true'
+        run: npm install -g npm@^11.5.1
 
       - name: Publish to npm
         if: steps.compare.outputs.should_publish == 'true'
