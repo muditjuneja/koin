@@ -236,4 +236,42 @@ describe('useEmulatorCore status machine', () => {
         expect(result.current.preparedForCoop).toBe(true);
         expect((Nostalgist.prepare as any).mock.calls.at(-1)[0].retroarchConfig).toMatchObject({ input_max_users: 4 });
     });
+    it('concurrent prepare() calls boot one emulator, not two', async () => {
+        let finish!: (value: unknown) => void;
+        (Nostalgist.prepare as any).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+        const { result } = renderHook(() => useEmulatorCore(createProps()));
+
+        let first!: Promise<void>, second!: Promise<void>, viaStart!: Promise<void>;
+        act(() => {
+            first = result.current.prepare();
+            second = result.current.prepare();
+        });
+        // start() while the preparation is still in flight (PLAY pressed during loading)
+        act(() => {
+            viaStart = result.current.start();
+        });
+        await act(async () => {
+            await Promise.resolve();
+            finish(mockNostalgistInstance);
+            await Promise.all([first, second, viaStart]);
+        });
+
+        expect(Nostalgist.prepare).toHaveBeenCalledTimes(1);
+        expect(result.current.status).toBe('running');
+    });
+
+    it('prepare() can run again once the previous preparation settled', async () => {
+        (Nostalgist.prepare as any).mockRejectedValueOnce(new Error('network down'));
+        const { result } = renderHook(() => useEmulatorCore(createProps()));
+        await act(async () => {
+            await result.current.prepare();
+        });
+        expect(result.current.status).toBe('error');
+
+        await act(async () => {
+            await result.current.prepare();
+        });
+        expect(Nostalgist.prepare).toHaveBeenCalledTimes(2);
+        expect(result.current.status).toBe('ready');
+    });
 });

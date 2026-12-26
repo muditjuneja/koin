@@ -12,7 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write  # Required for npm provenance
+      # npm trusted publishing: GitHub's OIDC token proves this workflow is publishing, so no npm
+      # token is stored (the NPM_TOKEN secret stopped working: publishes failed with E404).
+      # One-time setup on npmjs.com: koin.js > Settings > Trusted publishing > GitHub Actions,
+      # repository muditjuneja/koin, workflow npm-publish.yml.
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -20,9 +24,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Trusted publishing needs npm 11.5.1+ (Node 22.14+)
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
           cache: 'npm'
+
+      - name: Update npm for trusted publishing
+        run: npm install -g npm@^11.5.1
 
       - name: Get package info
         id: package
@@ -64,8 +72,6 @@ jobs:
       - name: Publish to npm
         if: steps.compare.outputs.should_publish == 'true'
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Summary
         run: |

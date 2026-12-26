@@ -4,6 +4,7 @@ import { ShaderPresetId } from '../lib/shader-presets';
 import { KeyboardMapping, DEFAULT_KEYBOARD } from '../lib/controls';
 import { RACredentials, RAGameExtended, RAAchievement } from '../lib/retroachievements';
 import { KoinTranslations, RecursivePartial } from '../locales/types';
+import type { DosOptions } from '../lib/dos';
 
 export interface SaveSlot {
     slot: number;
@@ -47,6 +48,11 @@ export interface GamePlayerProps {
     shader?: string; // CRT shader preset (e.g., 'crt/crt-lottes')
     onShaderChange?: (shader: string, requiresRestart: boolean) => void; // Called when user changes shader mid-game
     initialSlot?: number; // Auto-load save from this slot on start
+    /**
+     * Start the game as soon as it's ready instead of showing the PLAY screen. Use it when the page
+     * already had the player click to play (browsers only allow sound after a click on the page).
+     */
+    autoStart?: boolean;
 
     // Save/Load Handlers
     onSaveState?: (slot: number, blob: Blob, screenshot?: string) => Promise<void>;
@@ -55,6 +61,21 @@ export interface GamePlayerProps {
     onGetSaveSlots?: () => Promise<SaveSlot[]>;
     onDeleteSaveState?: (slot: number) => Promise<void>;
     initialSaveState?: Blob;
+    /**
+     * In-game save data: what the game keeps when the player saves from its own menu (as opposed
+     * to save states). Pass the last one back here and it's restored before the game boots.
+     * - DOS: one zip with every file the game changed (DOSBox Pure's save zip).
+     * - Other systems: the cartridge's battery save (SRAM, RetroArch's `.srm`), or memory card 1 on
+     *   the PlayStation.
+     */
+    initialSaveData?: Blob;
+    /**
+     * Called with the full save data (see `initialSaveData`) whenever the game changes it, and once
+     * more when the player leaves or the emulator restarts. Never called for games without one.
+     */
+    onSaveData?: (data: Blob) => void | Promise<void>;
+    /** MS-DOS settings (core location, launch command, SoundFont). `dos.coreBaseUrl` is required for DOS. */
+    dos?: DosOptions;
     onScreenshotCaptured?: (image: string | Blob) => void;
     autoSaveInterval?: number; // Time in ms for auto-save (default: 60000)
 
@@ -113,12 +134,17 @@ export interface PlayerControlsProps {
     onSave: () => void;
     onLoad: () => void;
     onSpeedChange: (speed: SpeedMultiplier) => void;
-    onRewindStart: () => void;
-    onRewindStop: () => void;
+    /** Omit both to hide the rewind button (e.g. DOS, where rewind is off) */
+    onRewindStart?: () => void;
+    onRewindStop?: () => void;
     onScreenshot: () => void;
     onFullscreen: () => void;
-    onControls: () => void;
-    onCheats: () => void;
+    /** Omit to hide the keyboard remapping button (e.g. DOS, where the keyboard goes to the game) */
+    onControls?: () => void;
+    /** Omit to hide the cheats button */
+    onCheats?: () => void;
+    /** Shows a button that opens the emulator's on-screen keyboard (DOS) */
+    onKeyboard?: () => void;
     onRetroAchievements: () => void;
     onExit: () => void;
     disabled?: boolean;

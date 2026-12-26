@@ -1,6 +1,6 @@
 'use client';
 
-import { Globe, Check, Settings, Zap } from 'lucide-react';
+import { Globe, Check, Settings, Zap, MousePointer2 } from 'lucide-react';
 import { useKoinTranslation } from '../../hooks/useKoinTranslation';
 import ModalShell from './ModalShell';
 
@@ -12,6 +12,9 @@ interface SettingsModalProps {
     systemColor?: string;
     hapticsEnabled: boolean;
     onToggleHaptics: () => void;
+    /** DOS: mouse sensitivity (1 = 100%); the slider shows when onMouseSpeedChange is given */
+    mouseSpeed?: number;
+    onMouseSpeedChange?: (speed: number) => void;
 }
 
 export default function SettingsModal({
@@ -22,6 +25,8 @@ export default function SettingsModal({
     systemColor = '#00FF41',
     hapticsEnabled,
     onToggleHaptics,
+    mouseSpeed = 1,
+    onMouseSpeedChange,
 }: SettingsModalProps) {
     const t = useKoinTranslation();
 
@@ -80,6 +85,27 @@ export default function SettingsModal({
                         })}
                     </div>
                 </div>
+                {/* Mouse sensitivity (DOS) */}
+                {onMouseSpeedChange && (
+                    <div className="space-y-3">
+                        <label htmlFor="koin-mouse-speed" className="flex items-center gap-2 text-sm font-medium text-gray-400">
+                            <MousePointer2 size={16} />
+                            <span>{t.settings.mouseSpeed}</span>
+                            <span className="ml-auto font-mono text-white">{Math.round(mouseSpeed * 100)}%</span>
+                        </label>
+                        <input
+                            id="koin-mouse-speed"
+                            type="range"
+                            min={0.2}
+                            max={3}
+                            step={0.1}
+                            value={mouseSpeed}
+                            onChange={(e) => onMouseSpeedChange(Number(e.target.value))}
+                            className="w-full cursor-pointer"
+                            style={{ accentColor: systemColor }}
+                        />
+                    </div>
+                )}
                 {/* Haptics Section */}
                 <div className="space-y-3">
                     <div className="flex items-center gap-2 text-sm font-medium text-gray-400">

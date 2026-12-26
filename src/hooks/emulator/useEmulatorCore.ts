@@ -13,6 +13,23 @@ import { EmulatorStatus, SpeedMultiplier, RetroAchievementsConfig, CustomCoreSou
 import { getCachedRom, fetchAndCacheRom } from '../../lib/rom-cache';
 import { getSystem } from '../../lib/systems';
 import { describeRomLoadError } from '../../lib/game-player-utils';
+import type { SaveDataLink } from '../useSaveData';
+import {
+    DosOptions,
+    isDosSystem,
+    resolveDosBuild,
+    dosCoreSource,
+    dosRetroArchConfig,
+    routeDosCommandsThroughMainLoop,
+    dosCoreOptions,
+    dosRomFileName,
+    dosContentBaseName,
+    dosSoundFontFile,
+    writeDosSaveData,
+    writeDosLaunchConf,
+    writeDosConf,
+} from '../../lib/dos';
+import { isJsDosBundle, jsdosLoadName, readJsDosConf, jsdosToDosboxConf } from '../../lib/jsdos';
 
 /**
  * Builds the Error to forward to onError, given the friendlier message
@@ -45,6 +62,12 @@ interface UseEmulatorCoreProps {
     initialVolume?: number;
     romFileName?: string;
     shader?: string; // CRT shader preset name (e.g., 'crt/crt-lottes')
+    /** MS-DOS settings; read when the emulator is prepared */
+    dos?: DosOptions;
+    /** In-game save data restored before boot (DOS: DOSBox Pure's save zip); read when prepared */
+    initialSaveData?: Blob;
+    /** Carries in-game saves across restarts, see SaveDataLink */
+    saveDataLink?: MutableRefObject<SaveDataLink>;
     onReady?: () => void;
     onError?: (error: Error) => void;
 }
@@ -89,6 +112,9 @@ export function useEmulatorCore({
     initialVolume = 100,
     romFileName,
     shader,
+    dos,
+    initialSaveData,
+    saveDataLink,
     onReady,
     onError,
 }: UseEmulatorCoreProps): UseEmulatorCoreReturn {
@@ -103,6 +129,17 @@ export function useEmulatorCore({
     const nostalgistRef = useRef<Nostalgist | null>(null);
     const getNostalgistInstance = useCallback(() => nostalgistRef.current, []);
     const isStartingRef = useRef(false); // Prevent double start
+
+    // Boot-time settings that are commonly passed as inline objects: read at prepare time
+    // rather than listed as prepare's dependencies, so a re-render doesn't recreate it
+    const dosRef = useRef(dos);
+    dosRef.current = dos;
+    const initialSaveDataRef = useRef(initialSaveData);
+    initialSaveDataRef.current = initialSaveData;
+    const saveDataLinkRef = useRef(saveDataLink);
+    saveDataLinkRef.current = saveDataLink;
+    // The save data to boot with: the newest this session (after a restart), else what the host passed
+    const bootSaveData = () => saveDataLinkRef.current?.current.latest ?? initialSaveDataRef.current;
 
     // Keep callbacks in refs so caller inline functions do not invalidate prepare, start, or screenshot callbacks
     const getCanvasElementRef = useRef(getCanvasElement);
@@ -121,7 +158,7 @@ export function useEmulatorCore({
     }, [onReady]);
 
     // Prepare the emulator (load files without starting)
-    const prepare = useCallback(async () => {
+    const doPrepare = useCallback(async () => {
 
         if (!romUrl || !system) {
             console.warn('[Nostalgist] Missing romUrl or system');
@@ -210,9 +247,26 @@ export function useEmulatorCore({
 
             // `coreOverride` may be a plain core name (must be one Nostalgist ships out
             // of the box), or a fully custom { name, js, wasm } source — see CustomCoreSource.
-            const core = coreOverride || getCore(system);
+            const isDos = isDosSystem(system);
+            const dosOptions = dosRef.current ?? {};
+            let dosEmscriptenModule: ReturnType<typeof dosCoreSource>['emscriptenModule'];
+            let core: string | CustomCoreSource = coreOverride || getCore(system);
+            if (isDos && !coreOverride) {
+                // DOSBox Pure isn't on Nostalgist's CDN: it's the koin-built core (cores/dosbox-pure)
+                if (!dosOptions.coreBaseUrl) {
+                    throw new Error('MS-DOS needs the DOSBox Pure web core: set dos.coreBaseUrl to where cores/dosbox-pure/build.sh output is hosted');
+                }
+                const source = dosCoreSource(dosOptions.coreBaseUrl, resolveDosBuild(dosOptions.build));
+                core = source.core;
+                dosEmscriptenModule = source.emscriptenModule;
+            }
+            // DOSBox Pure decides how to load the game from its extension and names the save zip after it.
+            // A js-dos bundle is a zip, loaded under a .zip name (DOSBox Pure doesn't know .jsdos).
+            const dosSourceName = isDos ? dosRomFileName(romFileName, romUrl) : undefined;
+            const isBundle = !!dosSourceName && isJsDosBundle(dosSourceName);
+            const dosFileName = dosSourceName && isBundle ? jsdosLoadName(dosSourceName) : dosSourceName;
 
-            let romOption: any = romUrl;
+            let romOption: any = isDos ? { fileName: dosFileName, fileContent: romUrl } : romUrl;
 
             // Attempt to load from cache if romId is provided
             if (romId) {
@@ -228,7 +282,7 @@ export function useEmulatorCore({
 
                     if (blob) {
                         romOption = {
-                            fileName: romFileName || 'rom.bin',
+                            fileName: dosFileName || romFileName || 'rom.bin',
                             fileContent: blob
                         };
                     }
@@ -239,19 +293,36 @@ export function useEmulatorCore({
                     );
                     // Fallback to URL is implicit (romOption = romUrl)
                 }
-            } else if (romFileName) {
+            } else if (romFileName && !isDos) {
                 romOption = { fileName: romFileName, fileContent: romUrl };
             }
 
-            // Build input configuration from custom controls
+            // js-dos bundle: its DOSBox config (with the autoexec that starts the game) lives inside the
+            // zip, so the bundle is fetched here, once, and handed to Nostalgist as a blob
+            let dosConf: string | undefined;
+            if (isBundle) {
+                if (!(romOption.fileContent instanceof Blob)) {
+                    const response = await fetch(romUrl);
+                    if (!response.ok) throw new Error(`Failed to download ${dosSourceName}: HTTP ${response.status}`);
+                    romOption = { fileName: dosFileName, fileContent: await response.blob() };
+                }
+                const bundleConf = await readJsDosConf(romOption.fileContent as Blob);
+                if (bundleConf) dosConf = jsdosToDosboxConf(bundleConf, dosOptions.launch);
+            }
+
+            // Build input configuration from custom controls. On DOS the keyboard is the
+            // machine's keyboard, so no key -> gamepad mapping (dosRetroArchConfig clears them all).
             const inputConfig = {
-                ...buildRetroArchConfig({ keyboard: keyboardControls, gamepads: gamepadBindings }),
+                ...buildRetroArchConfig({ keyboard: isDos ? undefined : keyboardControls, gamepads: gamepadBindings }),
                 ...(coop ? coopRetroArchConfig() : {}),
             };
 
             // 2. Get optimized config based on system tier
             const currentSystem = system;
-            const specificConfig = getOptimizedConfig(currentSystem);
+            const specificConfig = {
+                ...getOptimizedConfig(currentSystem),
+                ...(isDos ? dosRetroArchConfig() : {}),
+            };
 
             // Check if performance mode (threading) is active
             if (specificConfig.video_threaded) {
@@ -296,6 +367,9 @@ export function useEmulatorCore({
                 element: canvasElement,
                 retroarchConfig: {
                     menu_driver: 'null',
+                    // Nothing reads the state thumbnail, and RetroArch would read back and PNG-encode
+                    // the frame on every save state, including each rewind capture
+                    savestate_thumbnail_enable: false,
                     rgui_show_start_screen: false,
                     video_font_enable: false,
                     input_menu_toggle_gamepad_combo: 0,
@@ -329,14 +403,32 @@ export function useEmulatorCore({
                 } : {},
             };
 
+            const soundFont = isDos && dosOptions.soundFont ? dosSoundFontFile(dosOptions.soundFont) : undefined;
+            if (isDos) {
+                prepareOptions.retroarchCoreConfig = dosCoreOptions({
+                    soundFontName: soundFont?.fileName,
+                    conf: !!dosConf || !!dosOptions.launch,
+                    overrides: dosOptions.coreOptions,
+                });
+                if (dosEmscriptenModule) prepareOptions.emscriptenModule = dosEmscriptenModule;
+            }
+
             // Handle BIOS
             if (biosUrl) {
                 // Pass BIOS URL or object directly to Nostalgist
                 prepareOptions.bios = biosUrl;
             }
+            // The SoundFont goes into the system folder alongside any BIOS
+            if (soundFont) {
+                prepareOptions.bios = [...(biosUrl ? [biosUrl] : []), soundFont];
+            }
 
             // Note: Custom resolvers are NOT needed when using { name, js, wasm } format
             // Nostalgist will fetch the URLs directly from the core object
+
+            // Cartridge battery save (SRAM): Nostalgist writes it where RetroArch loads it from
+            const sram = isDos ? undefined : bootSaveData();
+            if (sram) prepareOptions.sram = sram;
 
             // Handle initial state
             if (initialState) {
@@ -365,6 +457,17 @@ export function useEmulatorCore({
                 fs.writeFile(remap.path, remap.contents);
             }
 
+            // DOS: put the game's save zip back and write its config (bundle config or launch commands), before it boots
+            if (isDos) routeDosCommandsThroughMainLoop(nostalgist.getEmscriptenModule() as unknown as Record<string, unknown>);
+            if (isDos && dosFileName) {
+                const fs = nostalgist.getEmscriptenFS();
+                const base = dosContentBaseName(dosFileName);
+                const saveData = bootSaveData();
+                if (saveData) writeDosSaveData(fs, base, new Uint8Array(await saveData.arrayBuffer()));
+                if (dosConf) writeDosConf(fs, base, dosConf);
+                else if (dosOptions.launch) writeDosLaunchConf(fs, base, dosOptions.launch);
+            }
+
             nostalgistRef.current = nostalgist;
 
             setStatus('ready');
@@ -381,6 +484,20 @@ export function useEmulatorCore({
             onErrorRef.current?.(toReportedError(err, errorMessage));
         }
     }, [system, romUrl, coreOverride, biosUrl, initialState, keyboardControls, gamepadBindings, coop, initialVolume, retroAchievements, romFileName, romId, shader]);
+
+    // One preparation at a time. `nostalgistRef` is only set once a preparation finishes, so a
+    // second call while one is in flight (the prepare loop firing twice, PLAY pressed while loading)
+    // would boot a second RetroArch into the page. The two share Emscripten state, and the
+    // survivor's save states then trap with "null function" (rewind, SAVE and auto-save all fail).
+    const preparingRef = useRef<Promise<void> | null>(null);
+    const prepare = useCallback((): Promise<void> => {
+        if (!preparingRef.current) {
+            preparingRef.current = doPrepare().finally(() => {
+                preparingRef.current = null;
+            });
+        }
+        return preparingRef.current;
+    }, [doPrepare]);
 
     // Start the emulator (must be called after prepare, ideally from user click)
     const start = useCallback(async () => {
@@ -434,6 +551,12 @@ export function useEmulatorCore({
     // Stop the emulator
     const stop = useCallback(() => {
         if (nostalgistRef.current) {
+            try {
+                // Last look at in-game saves while the emulator can still write them out
+                saveDataLinkRef.current?.current.beforeExit?.();
+            } catch (err) {
+                console.error('[Nostalgist] Save data check before exit failed:', err);
+            }
             try {
                 nostalgistRef.current.exit({ removeCanvas: false });
             } catch (err) {
