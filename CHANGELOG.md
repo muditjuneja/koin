@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-27
+
 ### Added
 - **MS-DOS** (`system="DOS"`) on DOSBox Pure, built for the web by `cores/dosbox-pure` and loaded from the new
   `dos.coreBaseUrl` prop: the threaded build on cross-origin isolated pages, the single-threaded build elsewhere.
