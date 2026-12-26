@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, type MutableRefObject } from 'react';
 import { Nostalgist } from 'nostalgist';
 import {
     KeyboardMapping,
@@ -13,6 +13,7 @@ import { useEmulatorSaves } from './emulator/useEmulatorSaves';
 import { useEmulatorCheats } from './emulator/useEmulatorCheats';
 import { EmulatorStatus, SpeedMultiplier, RetroAchievementsConfig, CustomCoreSource } from './emulator/types';
 import type { DosOptions } from '../lib/dos';
+import type { SaveDataLink } from './useSaveData';
 
 // Re-export types
 export type { EmulatorStatus, SpeedMultiplier, RetroAchievementsConfig, CustomCoreSource };
@@ -41,7 +42,8 @@ interface UseNostalgistOptions {
     romId?: string;
     activeCheats?: { code: string; desc?: string }[]; // Cheats to apply at launch
     dos?: DosOptions; // MS-DOS settings (core location, launch command, SoundFont)
-    initialSaveData?: Blob; // In-game save data restored before boot (DOS: DOSBox Pure's save zip)
+    initialSaveData?: Blob; // In-game save data restored before boot (DOS: DOSBox Pure's save zip; else the battery save)
+    saveDataLink?: MutableRefObject<SaveDataLink>; // Carries in-game saves across restarts
 }
 
 export interface UseNostalgistReturn {
@@ -122,6 +124,7 @@ export const useNostalgist = ({
     romId,
     dos,
     initialSaveData,
+    saveDataLink,
 }: UseNostalgistOptions): UseNostalgistReturn => {
 
 
@@ -170,6 +173,7 @@ export const useNostalgist = ({
         shader,
         dos,
         initialSaveData,
+        saveDataLink,
         onReady,
         onError,
     });

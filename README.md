@@ -24,6 +24,7 @@ The drop-in React component for browser-based retro game emulation. Built on [No
 - **Slot-Based Saves** — Multiple save states with screenshots
 - **Auto-Save** — Periodic background saves (configurable interval)
 - **Emergency Saves** — Automatic save on tab hide/close
+- **In-Game Saves** — Battery saves (SRAM) and PlayStation memory cards handed to you whenever the game saves
 - **Cloud-Ready API** — Bring your own backend with async handlers
 
 ### 🎨 Display & Effects
@@ -127,6 +128,26 @@ import { GamePlayer } from 'koin.js';
   initialLanguage="es"
 />
 ```
+
+### In-game saves
+
+What a game keeps when the player saves from its own menu (the cartridge's battery save, or memory card 1
+on the PlayStation) arrives in `onSaveData` whenever the game changes it, including a last check when the
+player leaves. Pass the last one back as `initialSaveData` and it's in place before the game boots.
+
+```tsx
+<GamePlayer
+  romId="zelda"
+  romUrl="/roms/zelda.nes"
+  system="NES"
+  title="The Legend of Zelda"
+  initialSaveData={batterySave} // the Blob you stored last time, or undefined
+  onSaveData={(sram) => fetch('/api/sram/zelda', { method: 'PUT', body: sram })}
+/>
+```
+
+Games without a battery save never call `onSaveData`. Simply booting a game doesn't either: only a change
+the game makes after it has started.
 
 ## MS-DOS
 

@@ -13,6 +13,7 @@ import { EmulatorStatus, SpeedMultiplier, RetroAchievementsConfig, CustomCoreSou
 import { getCachedRom, fetchAndCacheRom } from '../../lib/rom-cache';
 import { getSystem } from '../../lib/systems';
 import { describeRomLoadError } from '../../lib/game-player-utils';
+import type { SaveDataLink } from '../useSaveData';
 import {
     DosOptions,
     isDosSystem,
@@ -65,6 +66,8 @@ interface UseEmulatorCoreProps {
     dos?: DosOptions;
     /** In-game save data restored before boot (DOS: DOSBox Pure's save zip); read when prepared */
     initialSaveData?: Blob;
+    /** Carries in-game saves across restarts, see SaveDataLink */
+    saveDataLink?: MutableRefObject<SaveDataLink>;
     onReady?: () => void;
     onError?: (error: Error) => void;
 }
@@ -111,6 +114,7 @@ export function useEmulatorCore({
     shader,
     dos,
     initialSaveData,
+    saveDataLink,
     onReady,
     onError,
 }: UseEmulatorCoreProps): UseEmulatorCoreReturn {
@@ -132,6 +136,10 @@ export function useEmulatorCore({
     dosRef.current = dos;
     const initialSaveDataRef = useRef(initialSaveData);
     initialSaveDataRef.current = initialSaveData;
+    const saveDataLinkRef = useRef(saveDataLink);
+    saveDataLinkRef.current = saveDataLink;
+    // The save data to boot with: the newest this session (after a restart), else what the host passed
+    const bootSaveData = () => saveDataLinkRef.current?.current.latest ?? initialSaveDataRef.current;
 
     // Keep callbacks in refs so caller inline functions do not invalidate prepare, start, or screenshot callbacks
     const getCanvasElementRef = useRef(getCanvasElement);
@@ -150,7 +158,7 @@ export function useEmulatorCore({
     }, [onReady]);
 
     // Prepare the emulator (load files without starting)
-    const prepare = useCallback(async () => {
+    const doPrepare = useCallback(async () => {
 
         if (!romUrl || !system) {
             console.warn('[Nostalgist] Missing romUrl or system');
@@ -359,6 +367,9 @@ export function useEmulatorCore({
                 element: canvasElement,
                 retroarchConfig: {
                     menu_driver: 'null',
+                    // Nothing reads the state thumbnail, and RetroArch would read back and PNG-encode
+                    // the frame on every save state, including each rewind capture
+                    savestate_thumbnail_enable: false,
                     rgui_show_start_screen: false,
                     video_font_enable: false,
                     input_menu_toggle_gamepad_combo: 0,
@@ -415,6 +426,10 @@ export function useEmulatorCore({
             // Note: Custom resolvers are NOT needed when using { name, js, wasm } format
             // Nostalgist will fetch the URLs directly from the core object
 
+            // Cartridge battery save (SRAM): Nostalgist writes it where RetroArch loads it from
+            const sram = isDos ? undefined : bootSaveData();
+            if (sram) prepareOptions.sram = sram;
+
             // Handle initial state
             if (initialState) {
                 if (initialState instanceof Blob) {
@@ -447,7 +462,7 @@ export function useEmulatorCore({
             if (isDos && dosFileName) {
                 const fs = nostalgist.getEmscriptenFS();
                 const base = dosContentBaseName(dosFileName);
-                const saveData = initialSaveDataRef.current;
+                const saveData = bootSaveData();
                 if (saveData) writeDosSaveData(fs, base, new Uint8Array(await saveData.arrayBuffer()));
                 if (dosConf) writeDosConf(fs, base, dosConf);
                 else if (dosOptions.launch) writeDosLaunchConf(fs, base, dosOptions.launch);
@@ -469,6 +484,20 @@ export function useEmulatorCore({
             onErrorRef.current?.(toReportedError(err, errorMessage));
         }
     }, [system, romUrl, coreOverride, biosUrl, initialState, keyboardControls, gamepadBindings, coop, initialVolume, retroAchievements, romFileName, romId, shader]);
+
+    // One preparation at a time. `nostalgistRef` is only set once a preparation finishes, so a
+    // second call while one is in flight (the prepare loop firing twice, PLAY pressed while loading)
+    // would boot a second RetroArch into the page. The two share Emscripten state, and the
+    // survivor's save states then trap with "null function" (rewind, SAVE and auto-save all fail).
+    const preparingRef = useRef<Promise<void> | null>(null);
+    const prepare = useCallback((): Promise<void> => {
+        if (!preparingRef.current) {
+            preparingRef.current = doPrepare().finally(() => {
+                preparingRef.current = null;
+            });
+        }
+        return preparingRef.current;
+    }, [doPrepare]);
 
     // Start the emulator (must be called after prepare, ideally from user click)
     const start = useCallback(async () => {
@@ -522,6 +551,12 @@ export function useEmulatorCore({
     // Stop the emulator
     const stop = useCallback(() => {
         if (nostalgistRef.current) {
+            try {
+                // Last look at in-game saves while the emulator can still write them out
+                saveDataLinkRef.current?.current.beforeExit?.();
+            } catch (err) {
+                console.error('[Nostalgist] Save data check before exit failed:', err);
+            }
             try {
                 nostalgistRef.current.exit({ removeCanvas: false });
             } catch (err) {
